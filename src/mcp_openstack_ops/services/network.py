@@ -12,6 +12,185 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _format_port(conn, port, name_cache: dict[str, str] | None = None) -> dict[str, Any]:
+    """Build the standard port detail dict shared by get_port and list_ports."""
+    from .common import dual_timestamp, resolve_project_name
+
+    project_id = getattr(port, 'project_id', None) or getattr(port, 'tenant_id', None)
+    return {
+        'id': port.id,
+        'name': getattr(port, 'name', '') or 'unnamed',
+        'project_id': project_id,
+        'project_name': resolve_project_name(conn, project_id, name_cache),
+        'network_id': getattr(port, 'network_id', None),
+        'fixed_ips': getattr(port, 'fixed_ips', []) or [],
+        'mac_address': getattr(port, 'mac_address', None),
+        'device_id': getattr(port, 'device_id', None) or None,
+        'device_owner': getattr(port, 'device_owner', None) or None,
+        'status': getattr(port, 'status', 'unknown'),
+        'admin_state_up': getattr(port, 'is_admin_state_up', True),
+        'binding_host_id': getattr(port, 'binding_host_id', None),
+        'binding_vif_type': getattr(port, 'binding_vif_type', None),
+        'security_groups': getattr(port, 'security_group_ids', []) or [],
+        'created_at': dual_timestamp(getattr(port, 'created_at', None)),
+    }
+
+
+def get_port(port_id: str) -> dict[str, Any]:
+    """
+    Get a single Neutron port by ID, admin-scoped across all projects.
+
+    Args:
+        port_id: The port's ID
+
+    Returns:
+        Dict with success and port details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            port = conn.network.get_port(port_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            logger.warning(f"get_port({port_id}) failed: {error_type}: {e}")
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Port "{port_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'port': _format_port(conn, port),
+        }
+    except Exception as e:
+        logger.error(f"Failed to get port {port_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get port: {e!s}',
+        }
+
+
+def list_ports(
+    network: str | None = None,
+    project: str | None = None,
+    device_id: str | None = None,
+    fixed_ip: str | None = None,
+    all_projects: bool = True,
+) -> dict[str, Any]:
+    """
+    List Neutron ports with flexible filtering, admin-scoped across all
+    projects by default. Neutron already returns ports across every
+    project for an admin token with no special query flag, so
+    all_projects=False here means "narrow down to the current project",
+    not "the API call needs a flag to see more".
+
+    Args:
+        network: Network name or ID to filter by (optional)
+        project: Project name or ID to filter by (optional)
+        device_id: Device ID (e.g. instance ID) to filter by (optional)
+        fixed_ip: Fixed IP address to filter by (optional)
+        all_projects: If False, narrow results to the current token's own
+            project (default: True - see all projects)
+
+    Returns:
+        Dict with success, total_count, and ports (each including both
+        project_id and project_name).
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        network_id = None
+        if network:
+            for net in conn.network.networks():
+                if net.name == network or net.id == network:
+                    network_id = net.id
+                    break
+            if network_id is None:
+                return {
+                    'success': False,
+                    'error_type': 'not_found',
+                    'message': f'Network "{network}" not found',
+                    'total_count': 0,
+                    'ports': [],
+                }
+
+        project_id = None
+        if project:
+            for proj in conn.identity.projects():
+                if proj.name == project or proj.id == project:
+                    project_id = proj.id
+                    break
+            if project_id is None:
+                return {
+                    'success': False,
+                    'error_type': 'not_found',
+                    'message': f'Project "{project}" not found',
+                    'total_count': 0,
+                    'ports': [],
+                }
+
+        query: dict[str, Any] = {}
+        if network_id:
+            query['network_id'] = network_id
+        if project_id:
+            query['project_id'] = project_id
+        if device_id:
+            query['device_id'] = device_id
+
+        try:
+            ports = list(conn.network.ports(**query))
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            logger.warning(f"list_ports query failed: {error_type}: {e}")
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Failed to list ports: {e!s}',
+                'total_count': 0,
+                'ports': [],
+            }
+
+        if fixed_ip:
+            ports = [
+                p for p in ports
+                if any(fip.get('ip_address') == fixed_ip for fip in (getattr(p, 'fixed_ips', None) or []))
+            ]
+
+        if not all_projects:
+            current_project_id = conn.current_project_id
+            ports = [p for p in ports if getattr(p, 'project_id', None) == current_project_id]
+
+        name_cache: dict[str, str] = {}
+        results = [_format_port(conn, p, name_cache) for p in ports]
+
+        return {
+            'success': True,
+            'total_count': len(results),
+            'ports': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to list ports: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to list ports: {e!s}',
+            'total_count': 0,
+            'ports': [],
+        }
+
+
 def get_network_details(network_name: str = "all") -> list[dict[str, Any]]:
     """
     Get detailed information about networks in current project.

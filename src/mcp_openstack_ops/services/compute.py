@@ -12,24 +12,122 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def _get_deleted_instance_details(
+    conn,
+    instance_names: list[str] | None,
+    name_cache: dict[str, str],
+) -> dict[str, Any]:
+    """
+    Look up deleted/soft-deleted instances via a raw request.
+
+    conn.compute.servers(deleted=True, ...) 500s on this cluster (a known
+    Nova bug triggered by its resource-list/pagination path), but a raw
+    GET to /servers/detail works fine - so this bypasses the SDK resource
+    iterator for the deleted case only.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    instances = []
+    raw_servers = []
+    partial = False
+    marker = None
+    # Small page size and per-page error handling: on at least one cluster,
+    # a single corrupted deleted-instance record (e.g. referencing a
+    # hard-deleted flavor) makes Nova 500 on any page that includes it,
+    # regardless of page size or how it's reached. Stop there and return
+    # whatever was retrieved rather than failing the whole lookup.
+    for _ in range(10):
+        params = {'deleted': 'True', 'all_tenants': 'True', 'limit': 20}
+        if marker:
+            params['marker'] = marker
+        try:
+            resp = conn.compute.get('/servers/detail', params=params)
+            resp.raise_for_status()
+            page = resp.json().get('servers', [])
+        except Exception as e:
+            logger.warning(f"Deleted-instance listing stopped early (upstream error, likely a corrupted record): {e}")
+            partial = True
+            break
+
+        if not page:
+            break
+        raw_servers.extend(page)
+        if instance_names and any(s.get('name') in instance_names or s.get('id') in instance_names for s in page):
+            break
+        marker = page[-1].get('id')
+        if len(page) < 20:
+            break
+
+    for srv in raw_servers:
+        if instance_names and srv.get('name') not in instance_names and srv.get('id') not in instance_names:
+            continue
+        project_id = srv.get('tenant_id')
+        instances.append({
+            'id': srv.get('id'),
+            'name': srv.get('name', 'unnamed'),
+            'status': srv.get('status', 'unknown'),
+            'deleted': True,
+            'project_id': project_id,
+            'project_name': resolve_project_name(conn, project_id, name_cache),
+            'user_id': srv.get('user_id', 'unknown'),
+            'host': srv.get('OS-EXT-SRV-ATTR:host') or 'unknown',
+            'hypervisor_hostname': srv.get('OS-EXT-SRV-ATTR:hypervisor_hostname') or 'unknown',
+            'vm_state': srv.get('OS-EXT-STS:vm_state', 'unknown'),
+            'created': dual_timestamp(srv.get('created')),
+            'terminated_at': dual_timestamp(srv.get('OS-SRV-USG:terminated_at')),
+            'flavor_id': (srv.get('flavor') or {}).get('id'),
+        })
+
+    if instance_names and not instances:
+        return {
+            'instances': [],
+            'count': 0,
+            'total_count': 0,
+            'success': False,
+            'error_type': 'error' if partial else 'not_found',
+            'message': (
+                f'No deleted instance found matching {instance_names} in the records scanned, '
+                'but the scan stopped early due to an upstream Nova error (a corrupted deleted-instance '
+                'record elsewhere in the list) - this is not a confident not_found.'
+                if partial else
+                f'No deleted instance found matching {instance_names}'
+            ),
+        }
+
+    return {
+        'instances': instances,
+        'count': len(instances),
+        'total_count': len(instances),
+        'partial': partial,
+        'success': True,
+    }
+
+
 def get_instance_details(
     instance_names: list[str] | None = None,
     limit: int = 50,
     offset: int = 0,
-    include_all: bool = False
+    include_all: bool = False,
+    deleted: bool = False,
+    all_projects: bool = True,
 ) -> dict[str, Any]:
     """
     Get detailed information about OpenStack instances with pagination support.
-    
+
     Args:
         instance_names: List of instance names to filter (optional)
         limit: Maximum number of instances to return (default: 50, max: 200)
         offset: Number of instances to skip for pagination (default: 0)
         include_all: If True, return all instances ignoring limit (default: False)
-    
+        deleted: If True, look up deleted/soft-deleted instances instead of
+            active ones (default: False)
+        all_projects: Search across all projects, admin-scoped (default: True)
+
     Returns:
         Dictionary containing instances and metadata
     """
+    from .common import dual_timestamp, resolve_project_name
+
     try:
         # Import here to avoid circular imports
         from ..connection import (
@@ -45,13 +143,21 @@ def get_instance_details(
         limit = max(limit, 1)
         offset = max(offset, 0)
 
+        name_cache: dict[str, str] = {}
+
+        if deleted:
+            return _get_deleted_instance_details(conn, instance_names, name_cache)
+
         instances = []
 
-        all_projects = is_all_projects_allowed()
+        # all_projects defaults to True for this debugging-oriented lookup;
+        # OS_ALLOW_ALL_PROJECTS can still force it on even if a caller
+        # explicitly passes False.
+        all_projects = all_projects or is_all_projects_allowed()
         all_servers = list(conn.compute.servers(details=True, all_projects=all_projects))
 
         if all_projects:
-            logger.warning("OS_ALLOW_ALL_PROJECTS enabled - skipping per-project ownership filtering for instances")
+            logger.warning("Searching instances across all projects (admin scope)")
         else:
             # Additional project validation for security
             current_project_id = get_current_project_id()
@@ -154,6 +260,20 @@ def get_instance_details(
                     else:
                         security_groups.append(getattr(sg, 'name', 'unknown'))
                 
+                # Nova's bulk list endpoint never includes 'fault', even for
+                # ERROR instances - only a single GET /servers/{id} does. Only
+                # pay for that extra call when it can actually have data.
+                fault = getattr(server, 'fault', None)
+                if fault is None and getattr(server, 'status', '') == 'ERROR':
+                    try:
+                        fault = getattr(conn.compute.get_server(server.id), 'fault', None)
+                    except Exception as fault_e:
+                        logger.warning(f"Could not fetch fault detail for {server.id}: {fault_e}")
+                if fault and isinstance(fault, dict) and fault.get('created'):
+                    fault = {**fault, 'created': dual_timestamp(fault['created'])}
+
+                project_id = getattr(server, 'tenant_id', None) or getattr(server, 'project_id', None)
+
                 # Build instance data
                 instance_data = {
                     'id': server.id,
@@ -173,10 +293,12 @@ def get_instance_details(
                     'key_name': getattr(server, 'key_name', None),
                     'networks': networks,
                     'security_groups': security_groups,
-                    'tenant_id': getattr(server, 'tenant_id', getattr(server, 'project_id', 'unknown')),
+                    'project_id': project_id,
+                    'project_name': resolve_project_name(conn, project_id, name_cache),
+                    'tenant_id': project_id or 'unknown',
                     'user_id': getattr(server, 'user_id', 'unknown'),
                     'metadata': getattr(server, 'metadata', {}),
-                    'fault': getattr(server, 'fault', None),
+                    'fault': fault,
                     'progress': getattr(server, 'progress', 0),
                     'config_drive': getattr(server, 'config_drive', False),
                     'locked': getattr(server, 'locked', False)
@@ -829,104 +951,187 @@ def get_flavor_list() -> list[dict[str, Any]]:
         ]
 
 
+def _format_action_event(event, name_cache=None, conn=None) -> dict[str, Any]:
+    """Build the standard event dict shared by get_server_events and get_instance_action."""
+    from .common import dual_timestamp
+    return {
+        'event': getattr(event, 'event', 'unknown'),
+        'start_time': dual_timestamp(getattr(event, 'start_time', None)),
+        'finish_time': dual_timestamp(getattr(event, 'finish_time', None)),
+        'result': getattr(event, 'result', None),
+        'host': getattr(event, 'host', None),
+        'traceback': getattr(event, 'traceback', None),
+    }
+
+
 def get_server_events(instance_name: str, limit: int = 50) -> dict[str, Any]:
     """
-    Get server action/event history.
-    
+    Get server action/event history, admin-scoped across all projects.
+
+    Resolves instance_name as an ID first (server_actions() works directly
+    by ID regardless of which project owns the instance, or even if it's
+    been deleted - Nova keeps action history after deletion), falling back
+    to a cross-project name search only if that fails.
+
     Args:
         instance_name: Name or ID of the server
         limit: Maximum number of events to return
-        
+
     Returns:
-        Dictionary containing server events
+        Dictionary containing server events (each action enriched with its
+        real events/traceback from the per-action detail endpoint, since
+        the bulk action list never includes them), or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
     """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
     try:
         # Import here to avoid circular imports
         from ..connection import get_openstack_connection
         conn = get_openstack_connection()
-        
-        # Find the server
-        server = None
-        for srv in conn.compute.servers():
-            if getattr(srv, 'name', '') == instance_name or srv.id == instance_name:
-                server = srv
-                break
-        
-        if not server:
-            return {
-                'success': False,
-                'message': f'Server "{instance_name}" not found',
-                'events': []
-            }
-        
-        events = []
+
+        server_id = instance_name
+        server_name = instance_name
+        last_error = None
+
         try:
-            # Get server actions (events)
-            for action in conn.compute.server_actions(server.id):
-                event_data = {
-                    'action': getattr(action, 'action', 'unknown'),
-                    'instance_uuid': getattr(action, 'instance_uuid', server.id),
-                    'request_id': getattr(action, 'request_id', 'unknown'),
-                    'user_id': getattr(action, 'user_id', 'unknown'),
-                    'project_id': getattr(action, 'project_id', 'unknown'),
-                    'start_time': str(getattr(action, 'start_time', 'unknown')),
-                    'finish_time': str(getattr(action, 'finish_time', None)) if getattr(action, 'finish_time', None) else None,
-                    'message': getattr(action, 'message', ''),
-                    'details': getattr(action, 'details', {})
-                }
-                
-                # Add events for this action if available
-                if hasattr(action, 'events'):
-                    events_list = getattr(action, 'events', None)
-                    if events_list:  # Check if events is not None and not empty
-                        action_events = []
-                        for event in events_list:
-                            action_events.append({
-                                'event': getattr(event, 'event', 'unknown'),
-                                'start_time': str(getattr(event, 'start_time', 'unknown')),
-                                'finish_time': str(getattr(event, 'finish_time', None)) if getattr(event, 'finish_time', None) else None,
-                                'result': getattr(event, 'result', 'unknown'),
-                                'traceback': getattr(event, 'traceback', None)
-                            })
-                        event_data['events'] = action_events
-                    else:
-                        event_data['events'] = []  # Empty events list if None
-                else:
-                    event_data['events'] = []  # No events attribute
-                
-                events.append(event_data)
-                
-                if len(events) >= limit:
-                    break
-                    
+            raw_actions = list(conn.compute.server_actions(server_id))
         except Exception as e:
-            logger.warning(f"Could not get server actions: {e}")
-            # Fallback to basic server info
-            events.append({
-                'action': 'info',
-                'message': f'Server actions not available: {e!s}',
-                'server_id': server.id,
-                'server_name': getattr(server, 'name', 'unnamed'),
-                'server_status': getattr(server, 'status', 'unknown'),
-                'created': str(getattr(server, 'created_at', 'unknown')),
-                'updated': str(getattr(server, 'updated_at', 'unknown'))
-            })
-        
+            last_error = e
+            raw_actions = None
+
+        if raw_actions is None:
+            # instance_name wasn't a resolvable ID directly - try resolving
+            # it as a name, searching across every project.
+            server = None
+            for srv in conn.compute.servers(all_projects=True):
+                if getattr(srv, 'name', '') == instance_name or srv.id == instance_name:
+                    server = srv
+                    break
+
+            if not server:
+                error_type = classify_openstack_error(last_error) if last_error else 'not_found'
+                return {
+                    'success': False,
+                    'error_type': error_type,
+                    'message': f'Server "{instance_name}" not found',
+                    'events': []
+                }
+
+            server_id = server.id
+            server_name = getattr(server, 'name', 'unnamed')
+            try:
+                raw_actions = list(conn.compute.server_actions(server_id))
+            except Exception as e:
+                return {
+                    'success': False,
+                    'error_type': classify_openstack_error(e),
+                    'message': f'Could not get server actions for "{instance_name}": {e!s}',
+                    'events': []
+                }
+
+        name_cache: dict[str, str] = {}
+        events = []
+        for action in raw_actions[:limit]:
+            project_id = getattr(action, 'project_id', None)
+            event_data = {
+                'action': getattr(action, 'action', 'unknown'),
+                'instance_uuid': getattr(action, 'instance_uuid', server_id),
+                'request_id': getattr(action, 'request_id', 'unknown'),
+                'user_id': getattr(action, 'user_id', 'unknown'),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id, name_cache),
+                'start_time': dual_timestamp(getattr(action, 'start_time', None)),
+                'finish_time': dual_timestamp(getattr(action, 'finish_time', None)),
+                'message': getattr(action, 'message', ''),
+            }
+
+            # The bulk action list never includes real events/traceback data -
+            # only the per-action detail endpoint does.
+            request_id = getattr(action, 'request_id', None)
+            action_events = []
+            if request_id:
+                try:
+                    detail = conn.compute.get_server_action(request_id, server_id)
+                    action_events = [_format_action_event(ev) for ev in (detail.events or [])]
+                except Exception as e:
+                    logger.warning(f"Could not get action detail for {request_id}: {e}")
+            event_data['events'] = action_events
+
+            events.append(event_data)
+
         return {
             'success': True,
-            'server_name': getattr(server, 'name', 'unnamed'),
-            'server_id': server.id,
+            'server_name': server_name,
+            'server_id': server_id,
             'events': events,
             'count': len(events)
         }
-        
+
     except Exception as e:
         logger.error(f"Failed to get server events: {e}")
         return {
             'success': False,
+            'error_type': classify_openstack_error(e),
             'message': f'Failed to get server events for "{instance_name}": {e!s}',
             'events': [],
-            'error': str(e)
+        }
+
+
+def get_instance_action(instance_id: str, request_id: str) -> dict[str, Any]:
+    """
+    Get a single server action by request ID, with its full events and any
+    tracebacks - the detail that get_server_events summarizes.
+
+    Args:
+        instance_id: The server's ID (name is not accepted - Nova's action
+            detail endpoint requires an ID)
+        request_id: The action's request ID, as returned by get_server_events
+
+    Returns:
+        Dict with success and action details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            action = conn.compute.get_server_action(request_id, instance_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Action "{request_id}" for instance "{instance_id}" '
+                           f'{"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(action, 'project_id', None)
+        return {
+            'success': True,
+            'action': {
+                'action': getattr(action, 'action', 'unknown'),
+                'instance_uuid': getattr(action, 'instance_uuid', instance_id),
+                'request_id': getattr(action, 'request_id', request_id),
+                'user_id': getattr(action, 'user_id', 'unknown'),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'start_time': dual_timestamp(getattr(action, 'start_time', None)),
+                'finish_time': dual_timestamp(getattr(action, 'finish_time', None)),
+                'message': getattr(action, 'message', ''),
+                'events': [_format_action_event(ev) for ev in (action.events or [])],
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get instance action {request_id} for {instance_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get instance action: {e!s}',
         }
 
 

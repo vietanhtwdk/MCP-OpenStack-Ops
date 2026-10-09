@@ -493,12 +493,12 @@ def get_project_details(project_name: str = "") -> dict[str, Any]:
         from ..connection import get_openstack_connection, is_all_projects_allowed
         conn = get_openstack_connection()
 
-        # If a specific project name is requested, look it up directly via the
-        # Keystone project directory - this works regardless of which project
-        # the current token happens to be scoped to.
+        # If a specific project name or ID is requested, look it up directly
+        # via the Keystone project directory - this works regardless of which
+        # project the current token happens to be scoped to.
         if project_name:
             for project in conn.identity.projects():
-                if project.name == project_name:
+                if project.name == project_name or project.id == project_name:
                     project_detail = _get_single_project_details(conn, project)
                     return {
                         'success': True,

@@ -16,14 +16,22 @@ async def get_server_events(
     limit: int = 50
 ) -> str:
     """
-    Get recent events for a specific server
-    
+    Get recent events for a specific server, admin-scoped across all projects.
+
+    Resolves instance_name as an ID first, which works regardless of which
+    project owns the instance or whether it's been deleted (Nova keeps
+    action history after deletion); falls back to a cross-project name
+    search only if that fails. Each action includes its real events and
+    any traceback (fetched from the per-action detail endpoint), not just
+    a summary.
+
     Args:
         instance_name: Name or ID of the server instance
         limit: Maximum number of events to return (default: 50)
-    
+
     Returns:
-        JSON string with server events information
+        JSON string with server events information, or success=false with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
     """
     try:
         logger.info(f"Getting events for server: {instance_name}")

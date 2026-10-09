@@ -18,8 +18,10 @@ async def get_network_details(network_name: str = "all") -> str:
     Functions:
     - Query configuration information for specified network or all networks
     - Check subnet configuration and IP allocation status per network
-    - Collect router connection status and gateway configuration
-    - Analyze security group rules and port information
+
+    Note: this does NOT include port information despite earlier docs claiming
+    it did - use list_ports/get_port for port-level detail (fixed IPs, MAC,
+    device binding, project ownership).
     
     Use when user requests network information, subnet details, router configuration, or network troubleshooting.
     

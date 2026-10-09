@@ -27,6 +27,7 @@ __all__ = [
 
     # Re-exported from services.compute
     "get_instance_details",
+    "get_instance_action",
     "get_instance_by_name",
     "get_instance_by_id",
     "search_instances",
@@ -48,6 +49,8 @@ __all__ = [
 
     # Re-exported from services.network
     "get_network_details",
+    "get_port",
+    "list_ports",
     "get_security_groups",
     "get_floating_ips",
     "get_floating_ip_pools",
@@ -1017,6 +1020,7 @@ from .services.compute import (
     create_server_backup,
     create_server_dump,
     get_flavor_list,
+    get_instance_action,
     get_instance_by_id,
     get_instance_by_name,
     get_instance_details,
@@ -1107,8 +1111,10 @@ from .services.network import (
     get_floating_ip_pools,
     get_floating_ips,
     get_network_details,
+    get_port,
     get_routers,
     get_security_groups,
+    list_ports,
     set_floating_ip,
     set_floating_ip_port_forwarding,
     set_network_ports,
