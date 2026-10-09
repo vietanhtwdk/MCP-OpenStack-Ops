@@ -12,6 +12,211 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def get_volume_snapshot(snapshot_id: str) -> dict[str, Any]:
+    """
+    Get a single volume snapshot by ID, admin-scoped across all projects.
+
+    Args:
+        snapshot_id: The snapshot's ID
+
+    Returns:
+        Dict with success and snapshot details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            snapshot = conn.volume.get_snapshot(snapshot_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Snapshot "{snapshot_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(snapshot, 'project_id', None)
+        return {
+            'success': True,
+            'snapshot': {
+                'id': snapshot.id,
+                'name': getattr(snapshot, 'name', '') or 'unnamed',
+                'description': getattr(snapshot, 'description', ''),
+                'status': getattr(snapshot, 'status', 'unknown'),
+                'size': getattr(snapshot, 'size', 0),
+                'volume_id': getattr(snapshot, 'volume_id', None),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(snapshot, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(snapshot, 'updated_at', None)),
+                'metadata': getattr(snapshot, 'metadata', {}) or {},
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get volume snapshot {snapshot_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get volume snapshot: {e!s}',
+        }
+
+
+def get_volume_type(volume_type_id: str) -> dict[str, Any]:
+    """
+    Get a single volume type by ID, including its extra_specs.
+
+    Args:
+        volume_type_id: The volume type's ID
+
+    Returns:
+        Dict with success and volume type details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            vtype = conn.volume.get_type(volume_type_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Volume type "{volume_type_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'volume_type': {
+                'id': vtype.id,
+                'name': getattr(vtype, 'name', 'unnamed'),
+                'description': getattr(vtype, 'description', ''),
+                'is_public': getattr(vtype, 'is_public', True),
+                'extra_specs': dict(getattr(vtype, 'extra_specs', {}) or {}),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get volume type {volume_type_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get volume type: {e!s}',
+        }
+
+
+def get_storage_pools() -> dict[str, Any]:
+    """
+    Get Cinder backend storage pools with capacity/capability details -
+    equivalent to `cinder get-pools --detail`.
+
+    Returns:
+        Dict with success, total_count, and pools.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            pools = list(conn.volume.backend_pools())
+        except Exception as e:
+            return {
+                'success': False,
+                'error_type': classify_openstack_error(e),
+                'message': f'Failed to get storage pools: {e!s}',
+                'total_count': 0,
+                'pools': [],
+            }
+
+        results = [{'name': p.name, 'capabilities': getattr(p, 'capabilities', {}) or {}} for p in pools]
+        return {
+            'success': True,
+            'total_count': len(results),
+            'pools': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to get storage pools: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get storage pools: {e!s}',
+            'total_count': 0,
+            'pools': [],
+        }
+
+
+def list_volume_attachments(volume: str | None = None, instance: str | None = None) -> dict[str, Any]:
+    """
+    List Cinder volume attachments, optionally filtered by volume or
+    instance ID.
+
+    Args:
+        volume: Volume ID to filter by (optional)
+        instance: Instance ID to filter by (optional)
+
+    Returns:
+        Dict with success, total_count, and attachments.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        kwargs: dict[str, Any] = {}
+        if volume:
+            kwargs['volume_id'] = volume
+        if instance:
+            kwargs['instance_id'] = instance
+
+        try:
+            attachments = list(conn.volume.attachments(**kwargs))
+        except Exception as e:
+            return {
+                'success': False,
+                'error_type': classify_openstack_error(e),
+                'message': f'Failed to list volume attachments: {e!s}',
+                'total_count': 0,
+                'attachments': [],
+            }
+
+        results = []
+        for a in attachments:
+            results.append({
+                'id': a.id,
+                'status': getattr(a, 'status', 'unknown'),
+                'instance_id': getattr(a, 'instance', None),
+                'volume_id': getattr(a, 'volume_id', None),
+            })
+
+        return {
+            'success': True,
+            'total_count': len(results),
+            'attachments': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to list volume attachments: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to list volume attachments: {e!s}',
+            'total_count': 0,
+            'attachments': [],
+        }
+
+
 def get_volume(volume_id: str) -> dict[str, Any]:
     """
     Get a single Cinder volume by ID, admin-scoped across all projects.

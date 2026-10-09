@@ -13,6 +13,117 @@ from ...connection import get_openstack_connection
 logger = logging.getLogger(__name__)
 
 
+def get_pool_by_id(pool_id: str) -> dict[str, Any]:
+    """
+    Get a single Octavia pool by its own ID, admin-scoped across all
+    projects - unlike get_load_balancer_pools, which lists pools belonging
+    to a listener.
+
+    Args:
+        pool_id: The pool's ID
+
+    Returns:
+        Dict with success and pool details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from ..common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        conn = get_openstack_connection()
+
+        try:
+            pool = conn.load_balancer.get_pool(pool_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Pool "{pool_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(pool, 'project_id', None)
+        return {
+            'success': True,
+            'pool': {
+                'id': pool.id,
+                'name': pool.name,
+                'description': getattr(pool, 'description', ''),
+                'protocol': pool.protocol,
+                'lb_algorithm': getattr(pool, 'lb_algorithm', None),
+                'admin_state_up': getattr(pool, 'is_admin_state_up', True),
+                'listener_ids': getattr(pool, 'listener_ids', []) or [],
+                'loadbalancer_id': getattr(pool, 'loadbalancer_id', None) or getattr(pool, 'loadbalancers', None),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(pool, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(pool, 'updated_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get pool {pool_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get pool: {e!s}',
+        }
+
+
+def get_member_by_id(member_id: str, pool_id: str) -> dict[str, Any]:
+    """
+    Get a single Octavia pool member by its own ID, admin-scoped across all
+    projects - unlike get_load_balancer_pool_members, which lists all
+    members of a pool.
+
+    Args:
+        member_id: The member's ID
+        pool_id: The ID of the pool this member belongs to (required by the
+            Octavia API, which nests members under their pool)
+
+    Returns:
+        Dict with success and member details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from ..common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        conn = get_openstack_connection()
+
+        try:
+            member = conn.load_balancer.get_member(member_id, pool_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Member "{member_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(member, 'project_id', None)
+        return {
+            'success': True,
+            'member': {
+                'id': member.id,
+                'name': getattr(member, 'name', ''),
+                'address': getattr(member, 'address', None),
+                'protocol_port': getattr(member, 'protocol_port', None),
+                'admin_state_up': getattr(member, 'is_admin_state_up', True),
+                'weight': getattr(member, 'weight', None),
+                'operating_status': getattr(member, 'operating_status', 'unknown'),
+                'pool_id': pool_id,
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(member, 'created_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get member {member_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get member: {e!s}',
+        }
+
+
 def get_load_balancer_pools(listener_name_or_id: str = None) -> dict[str, Any]:
     """
     Get load balancer pools, optionally filtered by listener.

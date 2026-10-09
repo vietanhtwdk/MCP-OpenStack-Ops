@@ -905,6 +905,289 @@ def set_instance(instance_name: str, action: str, **kwargs) -> dict[str, Any]:
         }
 
 
+def get_flavor(flavor_id: str) -> dict[str, Any]:
+    """
+    Get a single flavor by ID, including its extra_specs.
+
+    Args:
+        flavor_id: The flavor's ID
+
+    Returns:
+        Dict with success and flavor details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            flavor = conn.compute.get_flavor(flavor_id, get_extra_specs=True)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Flavor "{flavor_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'flavor': {
+                'id': flavor.id,
+                'name': getattr(flavor, 'name', 'unnamed'),
+                'vcpus': getattr(flavor, 'vcpus', 0),
+                'ram': getattr(flavor, 'ram', 0),
+                'disk': getattr(flavor, 'disk', 0),
+                'ephemeral': getattr(flavor, 'ephemeral', 0),
+                'swap': getattr(flavor, 'swap', 0),
+                'rxtx_factor': getattr(flavor, 'rxtx_factor', 1.0),
+                'is_public': getattr(flavor, 'is_public', True),
+                'extra_specs': dict(getattr(flavor, 'extra_specs', {}) or {}),
+                'description': getattr(flavor, 'description', ''),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get flavor {flavor_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get flavor: {e!s}',
+        }
+
+
+def get_server_group(server_group_id: str) -> dict[str, Any]:
+    """
+    Get a single server group by ID.
+
+    Args:
+        server_group_id: The server group's ID
+
+    Returns:
+        Dict with success and server group details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            group = conn.compute.get_server_group(server_group_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Server group "{server_group_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'server_group': {
+                'id': group.id,
+                'name': getattr(group, 'name', 'unnamed'),
+                'policy': getattr(group, 'policy', None),
+                'policies': getattr(group, 'policies', []) or [],
+                'members': getattr(group, 'members', []) or [],
+                'project_id': getattr(group, 'project_id', None),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get server group {server_group_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get server group: {e!s}',
+        }
+
+
+def get_hypervisor(hostname_or_id: str) -> dict[str, Any]:
+    """
+    Get a single hypervisor by hostname or ID.
+
+    Args:
+        hostname_or_id: The hypervisor's hostname or ID
+
+    Returns:
+        Dict with success and hypervisor details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+    from .monitoring import _format_hypervisor
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        # The ID-based endpoint requires an actual UUID and 400s (not 404)
+        # on anything else, including a valid hostname - so any failure
+        # here falls back to a hostname search rather than only not_found.
+        hypervisor = None
+        try:
+            hypervisor = conn.compute.get_hypervisor(hostname_or_id)
+        except Exception:
+            pass
+
+        if hypervisor is None:
+            # 2.87 is the last microversion that still includes per-hypervisor
+            # vcpus/memory_mb capacity fields (removed in 2.88+, see
+            # services/monitoring.py's HYPERVISOR_CAPACITY_MICROVERSION).
+            for h in conn.compute.hypervisors(details=True, microversion="2.87"):
+                if getattr(h, 'name', None) == hostname_or_id:
+                    hypervisor = h
+                    break
+
+        if hypervisor is None:
+            return {
+                'success': False,
+                'error_type': 'not_found',
+                'message': f'Hypervisor "{hostname_or_id}" not found',
+            }
+
+        return {
+            'success': True,
+            'hypervisor': _format_hypervisor(hypervisor),
+        }
+    except Exception as e:
+        logger.error(f"Failed to get hypervisor {hostname_or_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get hypervisor: {e!s}',
+        }
+
+
+def list_migrations(instance: str | None = None, host: str | None = None) -> dict[str, Any]:
+    """
+    List server migrations (resize/cold/live), optionally filtered by
+    instance or source/dest host.
+
+    Args:
+        instance: Instance ID to filter by (optional)
+        host: Hostname to filter by - matches either source or dest host (optional)
+
+    Returns:
+        Dict with success, total_count, and migrations.
+    """
+    from .common import classify_openstack_error, dual_timestamp
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        # Avoid passing `limit` - it triggers a marker-pagination bug on at
+        # least one cluster (same class of issue as the deleted-instance
+        # listing). Filtering client-side below is cheap; migration counts
+        # are small.
+        kwargs: dict[str, Any] = {}
+        if instance:
+            kwargs['instance_uuid'] = instance
+
+        try:
+            migrations = list(conn.compute.migrations(**kwargs))
+        except Exception as e:
+            return {
+                'success': False,
+                'error_type': classify_openstack_error(e),
+                'message': f'Failed to list migrations: {e!s}',
+                'total_count': 0,
+                'migrations': [],
+            }
+
+        if host:
+            migrations = [
+                m for m in migrations
+                if host in (getattr(m, 'source_compute', None), getattr(m, 'dest_compute', None))
+            ]
+
+        results = []
+        for m in migrations:
+            results.append({
+                'id': getattr(m, 'id', None),
+                'uuid': getattr(m, 'uuid', None),
+                'instance_uuid': getattr(m, 'instance_uuid', None),
+                'status': getattr(m, 'status', 'unknown'),
+                'migration_type': getattr(m, 'migration_type', 'unknown'),
+                'source_compute': getattr(m, 'source_compute', None),
+                'dest_compute': getattr(m, 'dest_compute', None),
+                'project_id': getattr(m, 'project_id', None),
+                'created_at': dual_timestamp(getattr(m, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(m, 'updated_at', None)),
+            })
+
+        return {
+            'success': True,
+            'total_count': len(results),
+            'migrations': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to list migrations: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to list migrations: {e!s}',
+            'total_count': 0,
+            'migrations': [],
+        }
+
+
+def get_keypair(name: str, user: str | None = None) -> dict[str, Any]:
+    """
+    Get a single SSH keypair by name.
+
+    Args:
+        name: The keypair's name
+        user: User ID that owns the keypair (optional - defaults to the
+            currently authenticated user)
+
+    Returns:
+        Dict with success and keypair details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            kwargs = {'user_id': user} if user else {}
+            keypair = conn.compute.get_keypair(name, **kwargs)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Keypair "{name}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'keypair': {
+                'name': keypair.name,
+                'fingerprint': getattr(keypair, 'fingerprint', None),
+                'public_key': getattr(keypair, 'public_key', None),
+                'type': getattr(keypair, 'type', 'ssh'),
+                'user_id': getattr(keypair, 'user_id', user),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get keypair {name}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get keypair: {e!s}',
+        }
+
+
 def get_flavor_list() -> list[dict[str, Any]]:
     """
     Get list of available flavors with detailed information.

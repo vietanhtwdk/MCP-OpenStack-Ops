@@ -8,7 +8,7 @@ L7 policies, management operations, and amphora management.
 
 # Core load balancer operations
 # Amphora management
-from .amphorae import get_load_balancer_amphorae, set_load_balancer_amphora
+from .amphorae import get_amphora_by_id, get_load_balancer_amphorae, set_load_balancer_amphora
 from .core import get_load_balancer_details, get_load_balancer_list, set_load_balancer
 
 # Health monitor management
@@ -26,7 +26,7 @@ from .l7_policies import (
 )
 
 # Listener management
-from .listeners import get_load_balancer_listeners, set_load_balancer_listener
+from .listeners import get_listener_by_id, get_load_balancer_listeners, set_load_balancer_listener
 
 # Advanced management (availability zones, flavors, quotas, providers)
 from .management import (
@@ -43,6 +43,8 @@ from .management import (
 from .pools import (
     get_load_balancer_pool_members,
     get_load_balancer_pools,
+    get_member_by_id,
+    get_pool_by_id,
     set_load_balancer_pool,
     set_load_balancer_pool_member,
 )
@@ -112,12 +114,15 @@ __all__ = [
     # Listeners
     'get_load_balancer_listeners',
     'set_load_balancer_listener',
-    
+    'get_listener_by_id',
+
     # Pools and Members
     'get_load_balancer_pools',
     'set_load_balancer_pool',
     'get_load_balancer_pool_members',
     'set_load_balancer_pool_member',
+    'get_pool_by_id',
+    'get_member_by_id',
     
     # Health Monitors
     'get_load_balancer_health_monitors',
@@ -139,5 +144,6 @@ __all__ = [
     
     # Amphorae
     'get_load_balancer_amphorae',
-    'set_load_balancer_amphora'
+    'set_load_balancer_amphora',
+    'get_amphora_by_id',
 ]

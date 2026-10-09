@@ -11,6 +11,65 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def get_image(image_id: str) -> dict[str, Any]:
+    """
+    Get a single Glance image by ID with its full properties.
+
+    Args:
+        image_id: The image's ID
+
+    Returns:
+        Dict with success and image details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            image = conn.image.get_image(image_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Image "{image_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        owner_id = getattr(image, 'owner', None)
+        return {
+            'success': True,
+            'image': {
+                'id': image.id,
+                'name': getattr(image, 'name', 'unnamed'),
+                'status': getattr(image, 'status', 'unknown'),
+                'visibility': getattr(image, 'visibility', 'private'),
+                'disk_format': getattr(image, 'disk_format', None),
+                'container_format': getattr(image, 'container_format', None),
+                'size': getattr(image, 'size', 0),
+                'min_disk': getattr(image, 'min_disk', 0),
+                'min_ram': getattr(image, 'min_ram', 0),
+                'protected': getattr(image, 'is_protected', False),
+                'project_id': owner_id,
+                'project_name': resolve_project_name(conn, owner_id),
+                'created_at': dual_timestamp(getattr(image, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(image, 'updated_at', None)),
+                'tags': list(getattr(image, 'tags', []) or []),
+                'properties': dict(getattr(image, 'properties', {}) or {}),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get image {image_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get image: {e!s}',
+        }
+
+
 def get_image_list() -> list[dict[str, Any]]:
     """
     Get list of images accessible by current project.

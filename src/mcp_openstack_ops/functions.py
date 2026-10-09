@@ -33,9 +33,14 @@ __all__ = [
     "search_instances",
     "get_instances_by_status",
     "set_instance",
+    "get_flavor",
     "get_flavor_list",
     "get_server_events",
+    "get_server_group",
     "get_server_groups",
+    "get_hypervisor",
+    "list_migrations",
+    "get_keypair",
     "set_server_group",
     "set_flavor",
     "set_server_network",
@@ -49,6 +54,12 @@ __all__ = [
 
     # Re-exported from services.network
     "get_network_details",
+    "get_network",
+    "get_subnet",
+    "get_router",
+    "get_security_group",
+    "get_floating_ip",
+    "list_network_agents",
     "get_port",
     "list_ports",
     "list_network_rbac",
@@ -65,6 +76,10 @@ __all__ = [
     # Re-exported from services.storage
     "get_volume",
     "get_volume_list",
+    "get_volume_snapshot",
+    "get_volume_type",
+    "get_storage_pools",
+    "list_volume_attachments",
     "set_volume",
     "get_volume_types",
     "get_volume_snapshots",
@@ -78,7 +93,9 @@ __all__ = [
     # Re-exported from services.identity
     "get_project_info",
     "get_user_list",
+    "get_user",
     "get_role_assignments",
+    "get_role",
     "get_keypair_list",
     "set_keypair",
     "get_project",
@@ -88,11 +105,16 @@ __all__ = [
 
     # Re-exported from services.image
     "get_image_list",
+    "get_image",
     "get_image_detail_list",
     "set_image",
     "set_image_members",
     "set_image_metadata",
     "set_image_visibility",
+
+    # Re-exported from services.placement
+    "get_allocations",
+    "get_resource_provider",
 
     # Re-exported from services.monitoring
     "get_resource_monitoring",
@@ -105,6 +127,7 @@ __all__ = [
 
     # Re-exported from services.orchestration
     "get_heat_stacks",
+    "get_heat_stack",
     "set_heat_stack",
 
     # Re-exported from services.load_balancer
@@ -112,10 +135,13 @@ __all__ = [
     "get_load_balancer_details",
     "set_load_balancer",
     "get_load_balancer_listeners",
+    "get_listener_by_id",
     "set_load_balancer_listener",
     "get_load_balancer_pools",
+    "get_pool_by_id",
     "set_load_balancer_pool",
     "get_load_balancer_pool_members",
+    "get_member_by_id",
     "set_load_balancer_pool_member",
     "get_load_balancer_health_monitors",
     "set_load_balancer_health_monitor",
@@ -131,6 +157,7 @@ __all__ = [
     "get_load_balancer_quotas",
     "set_load_balancer_quota",
     "get_load_balancer_amphorae",
+    "get_amphora_by_id",
     "set_load_balancer_amphora",
     "_set_load_balancer_amphora",
 ]
@@ -1022,14 +1049,19 @@ def set_compute_agents(
 from .services.compute import (
     create_server_backup,
     create_server_dump,
+    get_flavor,
     get_flavor_list,
+    get_hypervisor,
     get_instance_action,
     get_instance_by_id,
     get_instance_by_name,
     get_instance_details,
     get_instances_by_status,
+    get_keypair,
     get_server_events,
+    get_server_group,
     get_server_groups,
+    list_migrations,
     search_instances,
     set_flavor,
     set_instance,
@@ -1048,7 +1080,9 @@ from .services.identity import (
     get_project,
     get_project_details,
     get_project_info,
+    get_role,
     get_role_assignments,
+    get_user,
     get_user_list,
     set_domains,
     set_keypair,
@@ -1057,6 +1091,7 @@ from .services.identity import (
 
 # Import image functions from services
 from .services.image import (
+    get_image,
     get_image_detail_list,
     get_image_list,
     set_image,
@@ -1067,6 +1102,8 @@ from .services.image import (
 from .services.load_balancer import (
     _set_load_balancer_amphora,
     # Amphora operations
+    get_amphora_by_id,
+    get_listener_by_id,
     get_load_balancer_amphorae,
     # Management operations
     get_load_balancer_availability_zones,
@@ -1086,6 +1123,8 @@ from .services.load_balancer import (
     get_load_balancer_pools,
     get_load_balancer_providers,
     get_load_balancer_quotas,
+    get_member_by_id,
+    get_pool_by_id,
     set_load_balancer,
     set_load_balancer_amphora,
     set_load_balancer_availability_zone,
@@ -1112,12 +1151,18 @@ from .services.monitoring import (
 
 # Import network functions from services
 from .services.network import (
+    get_floating_ip,
     get_floating_ip_pools,
     get_floating_ips,
+    get_network,
     get_network_details,
     get_port,
+    get_router,
     get_routers,
+    get_security_group,
     get_security_groups,
+    get_subnet,
+    list_network_agents,
     list_network_rbac,
     list_ports,
     set_floating_ip,
@@ -1128,15 +1173,22 @@ from .services.network import (
 )
 
 # Import orchestration functions from services
-from .services.orchestration import get_heat_stacks, set_heat_stack
+from .services.orchestration import get_heat_stack, get_heat_stacks, set_heat_stack
+
+# Import placement functions from services
+from .services.placement import get_allocations, get_resource_provider
 
 # Import storage functions from services
 from .services.storage import (
     get_server_volumes,
+    get_storage_pools,
     get_volume,
     get_volume_list,
+    get_volume_snapshot,
     get_volume_snapshots,
+    get_volume_type,
     get_volume_types,
+    list_volume_attachments,
     set_server_volume,
     set_snapshot,
     set_volume,

@@ -11,6 +11,76 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def get_heat_stack(stack_id: str) -> dict[str, Any]:
+    """
+    Get a single Heat stack by ID, including its resources.
+
+    Note: unverified against a live cluster - this deployment's Heat
+    service wasn't registered in the catalog at the time this was written.
+    Built from the same SDK calls get_heat_stacks already uses correctly.
+
+    Args:
+        stack_id: The stack's ID
+
+    Returns:
+        Dict with success and stack details (including resources), or
+        success=False with error_type ('not_found' or 'forbidden_or_scope')
+        on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            stack = conn.orchestration.get_stack(stack_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Stack "{stack_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        resources = []
+        try:
+            for r in conn.orchestration.resources(stack):
+                resources.append({
+                    'resource_name': getattr(r, 'resource_name', 'unknown'),
+                    'resource_type': getattr(r, 'resource_type', 'unknown'),
+                    'resource_status': getattr(r, 'resource_status', 'unknown'),
+                    'physical_resource_id': getattr(r, 'physical_resource_id', None),
+                })
+        except Exception as e:
+            logger.warning(f"Could not get resources for stack {stack_id}: {e}")
+
+        project_id = getattr(stack, 'project_id', None)
+        return {
+            'success': True,
+            'stack': {
+                'id': stack.id,
+                'name': stack.name,
+                'status': getattr(stack, 'status', 'unknown'),
+                'stack_status': getattr(stack, 'stack_status', 'unknown'),
+                'stack_status_reason': getattr(stack, 'stack_status_reason', None),
+                'project_id': project_id,
+                'created_at': dual_timestamp(getattr(stack, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(stack, 'updated_at', None)),
+                'resources': resources,
+                'resource_count': len(resources),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get heat stack {stack_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get heat stack: {e!s}',
+        }
+
+
 def get_heat_stacks() -> list[dict[str, Any]]:
     """
     Get list of Heat stacks for current project.

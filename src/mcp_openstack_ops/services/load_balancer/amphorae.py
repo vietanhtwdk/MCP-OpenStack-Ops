@@ -13,6 +13,60 @@ from ...connection import get_openstack_connection
 logger = logging.getLogger(__name__)
 
 
+def get_amphora_by_id(amphora_id: str) -> dict[str, Any]:
+    """
+    Get a single Octavia amphora by its own ID, admin-scoped across all
+    projects.
+
+    Args:
+        amphora_id: The amphora's ID
+
+    Returns:
+        Dict with success and amphora details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from ..common import classify_openstack_error, dual_timestamp
+
+    try:
+        conn = get_openstack_connection()
+
+        try:
+            amphora = conn.load_balancer.get_amphora(amphora_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Amphora "{amphora_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'amphora': {
+                'id': amphora.id,
+                'loadbalancer_id': getattr(amphora, 'loadbalancer_id', None),
+                'compute_id': getattr(amphora, 'compute_id', None),
+                'lb_network_ip': getattr(amphora, 'lb_network_ip', None),
+                'vrrp_ip': getattr(amphora, 'vrrp_ip', None),
+                'ha_ip': getattr(amphora, 'ha_ip', None),
+                'role': getattr(amphora, 'role', None),
+                'status': getattr(amphora, 'status', None),
+                'cached_zone': getattr(amphora, 'cached_zone', None),
+                'image_id': getattr(amphora, 'image_id', None),
+                'compute_flavor': getattr(amphora, 'compute_flavor', None),
+                'created_at': dual_timestamp(getattr(amphora, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(amphora, 'updated_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get amphora {amphora_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get amphora: {e!s}',
+        }
+
+
 def get_load_balancer_amphorae(lb_name_or_id: str = "", **kwargs) -> dict[str, Any]:
     """
     Get amphora instances for load balancer or all amphorae.

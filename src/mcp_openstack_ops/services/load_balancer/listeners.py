@@ -13,6 +13,61 @@ from ...connection import get_openstack_connection
 logger = logging.getLogger(__name__)
 
 
+def get_listener_by_id(listener_id: str) -> dict[str, Any]:
+    """
+    Get a single Octavia listener by its own ID, admin-scoped across all
+    projects - unlike get_load_balancer_listeners, which lists listeners
+    belonging to a load balancer.
+
+    Args:
+        listener_id: The listener's ID
+
+    Returns:
+        Dict with success and listener details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from ..common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        conn = get_openstack_connection()
+
+        try:
+            listener = conn.load_balancer.get_listener(listener_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Listener "{listener_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(listener, 'project_id', None)
+        return {
+            'success': True,
+            'listener': {
+                'id': listener.id,
+                'name': listener.name,
+                'description': listener.description,
+                'protocol': listener.protocol,
+                'protocol_port': listener.protocol_port,
+                'admin_state_up': listener.is_admin_state_up,
+                'loadbalancer_id': (getattr(listener, 'load_balancers', None) or [{}])[0].get('id'),
+                'default_pool_id': getattr(listener, 'default_pool_id', None),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(listener, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(listener, 'updated_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get listener {listener_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get listener: {e!s}',
+        }
+
+
 def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
     """
     Get listeners for a specific load balancer.
@@ -46,7 +101,7 @@ def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
                 'protocol': listener.protocol,
                 'protocol_port': listener.protocol_port,
                 'admin_state_up': listener.is_admin_state_up,
-                'loadbalancer_id': listener.loadbalancer_id,
+                'loadbalancer_id': (getattr(listener, 'load_balancers', None) or [{}])[0].get('id'),
                 'default_pool_id': getattr(listener, 'default_pool_id', None),
                 'created_at': str(listener.created_at) if hasattr(listener, 'created_at') else 'N/A',
                 'updated_at': str(listener.updated_at) if hasattr(listener, 'updated_at') else 'N/A'
@@ -289,7 +344,7 @@ def set_load_balancer_listener(action: str, **kwargs) -> dict[str, Any]:
                     'protocol': listener.protocol,
                     'protocol_port': listener.protocol_port,
                     'admin_state_up': listener.is_admin_state_up,
-                    'loadbalancer_id': listener.loadbalancer_id,
+                    'loadbalancer_id': (getattr(listener, 'load_balancers', None) or [{}])[0].get('id'),
                     'default_pool_id': getattr(listener, 'default_pool_id', None)
                 }
             }

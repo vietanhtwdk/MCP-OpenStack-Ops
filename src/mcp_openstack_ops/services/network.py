@@ -191,6 +191,376 @@ def list_ports(
         }
 
 
+def get_network(network_id: str) -> dict[str, Any]:
+    """
+    Get a single network by ID, admin-scoped across all projects.
+
+    Args:
+        network_id: The network's ID
+
+    Returns:
+        Dict with success and network details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            network = conn.network.get_network(network_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Network "{network_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(network, 'project_id', None) or getattr(network, 'tenant_id', None)
+        return {
+            'success': True,
+            'network': {
+                'id': network.id,
+                'name': getattr(network, 'name', 'unnamed'),
+                'status': getattr(network, 'status', 'unknown'),
+                'admin_state_up': getattr(network, 'is_admin_state_up', True),
+                'shared': getattr(network, 'is_shared', False),
+                'external': getattr(network, 'is_router_external', False),
+                'mtu': getattr(network, 'mtu', 1500),
+                'subnet_ids': getattr(network, 'subnet_ids', []) or [],
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(network, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(network, 'updated_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get network {network_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get network: {e!s}',
+        }
+
+
+def get_subnet(subnet_id: str) -> dict[str, Any]:
+    """
+    Get a single subnet by ID, admin-scoped across all projects, including
+    allocation pool capacity and how many IPs are used vs. free within it.
+
+    Args:
+        subnet_id: The subnet's ID
+
+    Returns:
+        Dict with success and subnet details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    import ipaddress
+
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            subnet = conn.network.get_subnet(subnet_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Subnet "{subnet_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        allocation_pools = getattr(subnet, 'allocation_pools', []) or []
+        total_ips = 0
+        for pool in allocation_pools:
+            try:
+                total_ips += int(ipaddress.ip_address(pool['end'])) - int(ipaddress.ip_address(pool['start'])) + 1
+            except (KeyError, ValueError):
+                continue
+
+        used_ips = 0
+        try:
+            for port in conn.network.ports(network_id=getattr(subnet, 'network_id', None)):
+                for fip in (getattr(port, 'fixed_ips', None) or []):
+                    if fip.get('subnet_id') == subnet_id:
+                        used_ips += 1
+        except Exception as e:
+            logger.warning(f"Could not count used IPs for subnet {subnet_id}: {e}")
+            used_ips = None
+
+        project_id = getattr(subnet, 'project_id', None) or getattr(subnet, 'tenant_id', None)
+        return {
+            'success': True,
+            'subnet': {
+                'id': subnet.id,
+                'name': getattr(subnet, 'name', '') or 'unnamed',
+                'network_id': getattr(subnet, 'network_id', None),
+                'cidr': getattr(subnet, 'cidr', 'unknown'),
+                'ip_version': getattr(subnet, 'ip_version', 4),
+                'gateway_ip': getattr(subnet, 'gateway_ip', None),
+                'enable_dhcp': getattr(subnet, 'is_dhcp_enabled', False),
+                'allocation_pools': allocation_pools,
+                'total_ips_in_pools': total_ips,
+                'used_ips': used_ips,
+                'free_ips': (total_ips - used_ips) if used_ips is not None else None,
+                'dns_nameservers': getattr(subnet, 'dns_nameservers', []) or [],
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(subnet, 'created_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get subnet {subnet_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get subnet: {e!s}',
+        }
+
+
+def get_router(router_id: str) -> dict[str, Any]:
+    """
+    Get a single router by ID, admin-scoped across all projects.
+
+    Args:
+        router_id: The router's ID
+
+    Returns:
+        Dict with success and router details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            router = conn.network.get_router(router_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Router "{router_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(router, 'project_id', None) or getattr(router, 'tenant_id', None)
+        return {
+            'success': True,
+            'router': {
+                'id': router.id,
+                'name': getattr(router, 'name', 'unnamed'),
+                'status': getattr(router, 'status', 'unknown'),
+                'admin_state_up': getattr(router, 'is_admin_state_up', True),
+                'external_gateway_info': getattr(router, 'external_gateway_info', None),
+                'routes': getattr(router, 'routes', []) or [],
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(router, 'created_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get router {router_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get router: {e!s}',
+        }
+
+
+def get_security_group(security_group_id: str) -> dict[str, Any]:
+    """
+    Get a single security group by ID with its rules, admin-scoped across
+    all projects.
+
+    Args:
+        security_group_id: The security group's ID
+
+    Returns:
+        Dict with success and security group details (including rules), or
+        success=False with error_type ('not_found' or 'forbidden_or_scope')
+        on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            sg = conn.network.get_security_group(security_group_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Security group "{security_group_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        rules = []
+        for rule in (getattr(sg, 'security_group_rules', None) or []):
+            rules.append({
+                'id': rule.get('id', 'unknown'),
+                'direction': rule.get('direction', 'unknown'),
+                'protocol': rule.get('protocol', 'any'),
+                'port_range_min': rule.get('port_range_min'),
+                'port_range_max': rule.get('port_range_max'),
+                'remote_ip_prefix': rule.get('remote_ip_prefix'),
+                'remote_group_id': rule.get('remote_group_id'),
+                'ethertype': rule.get('ethertype', 'IPv4'),
+            })
+
+        project_id = getattr(sg, 'project_id', None) or getattr(sg, 'tenant_id', None)
+        return {
+            'success': True,
+            'security_group': {
+                'id': sg.id,
+                'name': getattr(sg, 'name', 'unnamed'),
+                'description': getattr(sg, 'description', ''),
+                'rules': rules,
+                'rule_count': len(rules),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(sg, 'created_at', None)),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get security group {security_group_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get security group: {e!s}',
+        }
+
+
+def get_floating_ip(id_or_ip: str) -> dict[str, Any]:
+    """
+    Get a single floating IP by ID or IP address, admin-scoped across all
+    projects.
+
+    Args:
+        id_or_ip: The floating IP's ID, or the IP address itself
+
+    Returns:
+        Dict with success and floating IP details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        fip = None
+        try:
+            fip = conn.network.get_ip(id_or_ip)
+        except Exception as e:
+            if classify_openstack_error(e) == 'not_found':
+                # Not a valid ID - try matching by IP address instead
+                for candidate in conn.network.ips():
+                    if getattr(candidate, 'floating_ip_address', None) == id_or_ip:
+                        fip = candidate
+                        break
+            else:
+                return {
+                    'success': False,
+                    'error_type': classify_openstack_error(e),
+                    'message': f'Floating IP "{id_or_ip}" not accessible (check scope/permissions): {e!s}',
+                }
+
+        if fip is None:
+            return {
+                'success': False,
+                'error_type': 'not_found',
+                'message': f'Floating IP "{id_or_ip}" not found',
+            }
+
+        project_id = getattr(fip, 'project_id', None) or getattr(fip, 'tenant_id', None)
+        return {
+            'success': True,
+            'floating_ip': {
+                'id': fip.id,
+                'floating_ip_address': getattr(fip, 'floating_ip_address', 'unknown'),
+                'fixed_ip_address': getattr(fip, 'fixed_ip_address', None),
+                'port_id': getattr(fip, 'port_id', None),
+                'router_id': getattr(fip, 'router_id', None),
+                'status': getattr(fip, 'status', 'unknown'),
+                'floating_network_id': getattr(fip, 'floating_network_id', 'unknown'),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'created_at': dual_timestamp(getattr(fip, 'created_at', None)),
+                'description': getattr(fip, 'description', ''),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get floating IP {id_or_ip}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get floating IP: {e!s}',
+        }
+
+
+def list_network_agents() -> dict[str, Any]:
+    """
+    List Neutron network agents (L3, DHCP, metadata, OVS, etc.) across the
+    cluster, with their host, type, and alive/admin-state status.
+
+    Returns:
+        Dict with success, total_count, and agents.
+    """
+    from .common import classify_openstack_error, dual_timestamp
+
+    try:
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            agents = list(conn.network.agents())
+        except Exception as e:
+            return {
+                'success': False,
+                'error_type': classify_openstack_error(e),
+                'message': f'Failed to list network agents: {e!s}',
+                'total_count': 0,
+                'agents': [],
+            }
+
+        results = []
+        for a in agents:
+            results.append({
+                'id': a.id,
+                'agent_type': getattr(a, 'agent_type', 'unknown'),
+                'binary': getattr(a, 'binary', 'unknown'),
+                'host': getattr(a, 'host', 'unknown'),
+                'admin_state_up': getattr(a, 'admin_state_up', True),
+                'alive': getattr(a, 'alive', False),
+                'availability_zone': getattr(a, 'availability_zone', None),
+                'heartbeat_timestamp': dual_timestamp(getattr(a, 'heartbeat_timestamp', None)),
+            })
+
+        return {
+            'success': True,
+            'total_count': len(results),
+            'agents': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to list network agents: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to list network agents: {e!s}',
+            'total_count': 0,
+            'agents': [],
+        }
+
+
 def list_network_rbac(network_id: str | None = None) -> dict[str, Any]:
     """
     List Neutron RBAC policies for networks, admin-scoped across all

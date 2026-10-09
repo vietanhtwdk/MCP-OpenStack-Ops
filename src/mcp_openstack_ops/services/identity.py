@@ -478,6 +478,99 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> dict[str, Any]:
         }
 
 
+def get_user(user_id: str) -> dict[str, Any]:
+    """
+    Get a single Keystone user by ID.
+
+    Args:
+        user_id: The user's ID
+
+    Returns:
+        Dict with success and user details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            user = conn.identity.get_user(user_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'User "{user_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'user': {
+                'id': user.id,
+                'name': user.name,
+                'email': getattr(user, 'email', None),
+                'enabled': user.is_enabled,
+                'domain_id': getattr(user, 'domain_id', None),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get user {user_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get user: {e!s}',
+        }
+
+
+def get_role(role_id: str) -> dict[str, Any]:
+    """
+    Get a single Keystone role by ID.
+
+    Args:
+        role_id: The role's ID
+
+    Returns:
+        Dict with success and role details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            role = conn.identity.get_role(role_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Role "{role_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        return {
+            'success': True,
+            'role': {
+                'id': role.id,
+                'name': role.name,
+                'description': getattr(role, 'description', None),
+                'domain_id': getattr(role, 'domain_id', None),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get role {role_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get role: {e!s}',
+        }
+
+
 def get_project(project_id_or_name: str) -> dict[str, Any]:
     """
     Get a single project's basic info (id, name, description, enabled) by
