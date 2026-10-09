@@ -1,5 +1,100 @@
 # Release Notes
 
+## 2026-10-09 Cross-Project Visibility and Debugging Tools
+
+Six commits adding opt-in cross-project (admin-scoped) visibility, fixing
+several pre-existing read-only bugs found while testing it, and adding a
+large set of get-by-id/list lookup tools for debugging.
+
+### Cross-Project Visibility
+
+- Added `OS_ALLOW_ALL_PROJECTS` opt-in env var (default: disabled, preserves
+  existing per-project isolation). When enabled, an admin-scoped token can
+  see instances, volumes, snapshots, heat stacks, networks, security
+  groups, floating IPs, routers, load balancers, projects, and users across
+  every project instead of just its own.
+- New `get_flavor_list` tool, previously only reachable through the
+  modify-gated `set_flavor` tool.
+
+### Bug Fixes
+
+- `get_quota`: compute/volume usage counts were silently wrong for any
+  project other than the token's own - Nova/Cinder ignore a bare
+  `project_id` filter unless `all_projects`/`all_tenants` is also set.
+- `get_server_volumes`: server lookup wasn't project-aware, so it always
+  returned empty for instances outside the token's own project.
+- `get_project_details`: now accepts a project ID directly instead of only
+  a name; instance/volume/snapshot counts for other projects were
+  previously always 0 for the same reason as `get_quota`.
+- `get_role_assignments` / `get_user_list` / `get_project_details`:
+  Keystone role assignments were fetched without `include_names`, so
+  `user_name`/`role_name` were permanently `"N/A"`.
+- Octavia: every list/show function read a non-existent `.admin_state_up`
+  attribute on SDK resources (the SDK exposes `is_admin_state_up`), which
+  crashed `get_load_balancer_list` and related tools entirely.
+- Octavia: `get_load_balancer_listeners` read a non-existent
+  `loadbalancer_id` attribute, crashing it entirely.
+- Heat: the orchestration endpoint was built before authentication, so it
+  could never include the project ID Heat's v1 API requires in the URL
+  path - every call 404'd.
+- `get_instance_details`/`get_instance`: Nova's bulk server list never
+  includes `fault` (only a single resource GET does), so it was always
+  null for ERROR instances.
+- `get_server_events`: resolved its target via an unscoped list-and-filter
+  search, so it reported "not found" for an instance in a different
+  project.
+- `get_hypervisor_details`: the two capacity summaries report different
+  hypervisor counts because Nova's statistics API excludes hypervisors
+  with a disabled compute service - this is now labeled instead of left
+  unexplained.
+- `get_instance_by_name`/`get_instance_details`: `host` read a
+  non-existent attribute (always null); fixed to the real field.
+- `get_network_details`: docstring claimed it returned port information;
+  it never did.
+
+### New Debugging Tools
+
+Three priority tiers of admin-scoped get-by-id/list tools, all returning
+both a resource's project ID and project name, distinguishing a genuinely
+missing resource (`not_found`) from one blocked by permissions/scope
+(`forbidden_or_scope`), and using dual UTC/local timestamps where
+applicable:
+
+- **Priority 1**: `get_port`, `list_ports`, `get_instance_action`, plus the
+  `fault`/`deleted`/`all_projects` additions to instance lookup and the
+  `get_server_events` fix above.
+- **Priority 2**: `get_volume`, a lightweight `get_project` (id/name/
+  description/enabled only, no role assignments), `list_network_rbac`.
+- **Priority 3**: 25 additional lookups spanning Neutron (`get_network`,
+  `get_subnet` with IP pool usage, `get_router`, `get_security_group`,
+  `get_floating_ip`, `list_network_agents`), Nova (`get_flavor`,
+  `get_server_group`, `get_hypervisor`, `list_migrations`, `get_keypair`),
+  Cinder (`get_volume_snapshot`, `get_volume_type`, `get_storage_pools`,
+  `list_volume_attachments`), Glance (`get_image`), Keystone (`get_user`,
+  `get_role`), a new Placement service module (`get_allocations`,
+  `get_resource_provider`), Heat (`get_heat_stack`), and Octavia
+  (`get_listener_by_id`, `get_pool_by_id`, `get_member_by_id`,
+  `get_amphora_by_id`).
+
+New shared helpers in `services/common.py`: `dual_timestamp`,
+`classify_openstack_error`, `resolve_project_name`.
+
+### Repository Cleanup
+
+- Removed a Windows-invalid filename from `img/` (a literal
+  `:Zone.Identifier` suffix from a browser download) that broke cloning
+  the repository on Windows.
+
+### Verification
+
+All changes verified against a live OpenStack cluster before each commit
+(one exception noted individually: `get_heat_stack`, where the test
+environment's Heat service wasn't deployed). Full test suite:
+
+```text
+8 passed
+```
+
 ## 2026-05-26 Local Update
 
 This local update focuses on read-only MCP information paths for OpenStack. No
