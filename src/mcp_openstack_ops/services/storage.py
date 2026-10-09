@@ -12,6 +12,70 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def get_volume(volume_id: str) -> dict[str, Any]:
+    """
+    Get a single Cinder volume by ID, admin-scoped across all projects.
+
+    Args:
+        volume_id: The volume's ID
+
+    Returns:
+        Dict with success and volume details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error, dual_timestamp, resolve_project_name
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            volume = conn.volume.get_volume(volume_id)
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            logger.warning(f"get_volume({volume_id}) failed: {error_type}: {e}")
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Volume "{volume_id}" {"not found" if error_type == "not_found" else "not accessible (check scope/permissions)"}: {e!s}',
+            }
+
+        project_id = getattr(volume, 'project_id', None)
+        return {
+            'success': True,
+            'volume': {
+                'id': volume.id,
+                'name': getattr(volume, 'name', '') or 'unnamed',
+                'status': getattr(volume, 'status', 'unknown'),
+                'size': getattr(volume, 'size', 0),
+                'volume_type': getattr(volume, 'volume_type', 'unknown'),
+                'bootable': getattr(volume, 'is_bootable', False),
+                'encrypted': getattr(volume, 'is_encrypted', False),
+                'multiattach': getattr(volume, 'multiattach', False),
+                'availability_zone': getattr(volume, 'availability_zone', 'unknown'),
+                'project_id': project_id,
+                'project_name': resolve_project_name(conn, project_id),
+                'host': getattr(volume, 'host', None),
+                'attachments': getattr(volume, 'attachments', []) or [],
+                'volume_image_metadata': getattr(volume, 'volume_image_metadata', {}) or {},
+                'created_at': dual_timestamp(getattr(volume, 'created_at', None)),
+                'updated_at': dual_timestamp(getattr(volume, 'updated_at', None)),
+                'description': getattr(volume, 'description', ''),
+                'metadata': getattr(volume, 'metadata', {}),
+                'source_volid': getattr(volume, 'source_volid', None),
+                'snapshot_id': getattr(volume, 'snapshot_id', None),
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get volume {volume_id}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get volume: {e!s}',
+        }
+
+
 def get_volume_list() -> list[dict[str, Any]]:
     """
     Get list of volumes with detailed information for current project.

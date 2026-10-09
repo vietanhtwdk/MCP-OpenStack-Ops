@@ -191,6 +191,75 @@ def list_ports(
         }
 
 
+def list_network_rbac(network_id: str | None = None) -> dict[str, Any]:
+    """
+    List Neutron RBAC policies for networks, admin-scoped across all
+    projects, showing which projects a network has been explicitly shared
+    with (beyond the network's own owning project).
+
+    Args:
+        network_id: Network ID to filter by (optional - shows all network
+            RBAC policies if omitted)
+
+    Returns:
+        Dict with success, total_count, and policies (each including the
+        owning project's name and the target project's name, or "*" for
+        shared-with-everyone).
+    """
+    from .common import classify_openstack_error, resolve_project_name
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            policies = [p for p in conn.network.rbac_policies() if getattr(p, 'object_type', None) == 'network']
+        except Exception as e:
+            error_type = classify_openstack_error(e)
+            return {
+                'success': False,
+                'error_type': error_type,
+                'message': f'Failed to list network RBAC policies: {e!s}',
+                'total_count': 0,
+                'policies': [],
+            }
+
+        if network_id:
+            policies = [p for p in policies if getattr(p, 'object_id', None) == network_id]
+
+        name_cache: dict[str, str] = {}
+        results = []
+        for p in policies:
+            owner_project_id = getattr(p, 'project_id', None) or getattr(p, 'tenant_id', None)
+            target_project_id = getattr(p, 'target_project_id', None)
+            results.append({
+                'id': p.id,
+                'network_id': getattr(p, 'object_id', None),
+                'action': getattr(p, 'action', 'unknown'),
+                'owner_project_id': owner_project_id,
+                'owner_project_name': resolve_project_name(conn, owner_project_id, name_cache),
+                'shared_to_project_id': target_project_id,
+                'shared_to_project_name': 'ALL (shared to every project)' if target_project_id == '*'
+                    else resolve_project_name(conn, target_project_id, name_cache),
+            })
+
+        return {
+            'success': True,
+            'total_count': len(results),
+            'policies': results,
+        }
+    except Exception as e:
+        logger.error(f"Failed to list network RBAC policies: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to list network RBAC policies: {e!s}',
+            'total_count': 0,
+            'policies': [],
+        }
+
+
 def get_network_details(network_name: str = "all") -> list[dict[str, Any]]:
     """
     Get detailed information about networks in current project.

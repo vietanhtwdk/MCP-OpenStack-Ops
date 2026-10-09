@@ -478,6 +478,60 @@ def set_keypair(keypair_name: str, action: str, **kwargs) -> dict[str, Any]:
         }
 
 
+def get_project(project_id_or_name: str) -> dict[str, Any]:
+    """
+    Get a single project's basic info (id, name, description, enabled) by
+    ID or name - a lightweight alternative to get_project_details that
+    skips role assignments and resource usage entirely.
+
+    Args:
+        project_id_or_name: The project's ID or name
+
+    Returns:
+        Dict with success and project details, or success=False with
+        error_type ('not_found' or 'forbidden_or_scope') on failure.
+    """
+    from .common import classify_openstack_error
+
+    try:
+        # Import here to avoid circular imports
+        from ..connection import get_openstack_connection
+        conn = get_openstack_connection()
+
+        try:
+            project = conn.identity.get_project(project_id_or_name)
+        except Exception:
+            # Not a valid ID (or not found by ID) - try resolving by name instead
+            project = None
+            for p in conn.identity.projects():
+                if p.name == project_id_or_name:
+                    project = p
+                    break
+            if project is None:
+                return {
+                    'success': False,
+                    'error_type': 'not_found',
+                    'message': f'Project "{project_id_or_name}" not found',
+                }
+
+        return {
+            'success': True,
+            'project': {
+                'id': project.id,
+                'name': project.name,
+                'description': getattr(project, 'description', 'N/A'),
+                'enabled': project.is_enabled,
+            },
+        }
+    except Exception as e:
+        logger.error(f"Failed to get project {project_id_or_name}: {e}")
+        return {
+            'success': False,
+            'error_type': classify_openstack_error(e),
+            'message': f'Failed to get project: {e!s}',
+        }
+
+
 def get_project_details(project_name: str = "") -> dict[str, Any]:
     """
     Get detailed information about the current project scope.

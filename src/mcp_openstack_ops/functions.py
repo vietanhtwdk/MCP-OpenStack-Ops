@@ -51,6 +51,7 @@ __all__ = [
     "get_network_details",
     "get_port",
     "list_ports",
+    "list_network_rbac",
     "get_security_groups",
     "get_floating_ips",
     "get_floating_ip_pools",
@@ -62,6 +63,7 @@ __all__ = [
     "set_subnets",
 
     # Re-exported from services.storage
+    "get_volume",
     "get_volume_list",
     "set_volume",
     "get_volume_types",
@@ -79,6 +81,7 @@ __all__ = [
     "get_role_assignments",
     "get_keypair_list",
     "set_keypair",
+    "get_project",
     "get_project_details",
     "set_project",
     "set_domains",
@@ -1042,6 +1045,7 @@ from .services.compute import (
 # Import identity functions from services
 from .services.identity import (
     get_keypair_list,
+    get_project,
     get_project_details,
     get_project_info,
     get_role_assignments,
@@ -1114,6 +1118,7 @@ from .services.network import (
     get_port,
     get_routers,
     get_security_groups,
+    list_network_rbac,
     list_ports,
     set_floating_ip,
     set_floating_ip_port_forwarding,
@@ -1128,6 +1133,7 @@ from .services.orchestration import get_heat_stacks, set_heat_stack
 # Import storage functions from services
 from .services.storage import (
     get_server_volumes,
+    get_volume,
     get_volume_list,
     get_volume_snapshots,
     get_volume_types,
