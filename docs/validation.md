@@ -1571,3 +1571,13 @@ an earlier full summary.
   update was not recorded. The user also compared 5.1.4, which lacks the
   empty defaults, and reported that its problem with the empty Rally report
   directory is fixed in 5.1.5. Docker Compose mounts were not checked.
+
+- **Targeted Magnum check (2026-12-07 UTC; partial; working tree based on
+  upstream `c4fd1db`):** `get_magnum_clusters`, `get_magnum_cluster_templates`
+  and `get_magnum_nodegroups` were called in process with an administrator on
+  one test cloud: a cluster list with paging and `all_projects=true`, one
+  cluster, a template list, and a cluster's nodegroup list returned results.
+  Showing one template or one nodegroup and `get_magnum_template_diff` were
+  not run live and are **Live unverified**. Local unit tests cover paging,
+  project filtering, the `all_projects` switch, not-found classification and
+  the template diff.

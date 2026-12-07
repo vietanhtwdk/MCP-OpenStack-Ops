@@ -24,7 +24,7 @@ async def verify():
     tools = {tool.name: tool for tool in await mcp.list_tools()}
     read_tools = [tool for tool in tools.values()
                   if tool.name.startswith(('get_', 'search_'))]
-    assert len(read_tools) == 72
+    assert len(read_tools) == 76
     def read_only_hint(tool):
         if tool.annotations is None:
             return None

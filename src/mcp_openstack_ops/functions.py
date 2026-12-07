@@ -637,6 +637,15 @@ from .services.load_balancer import (
 )
 
 # Import monitoring functions from services  
+from .services.magnum import (
+    diff_magnum_cluster_templates,
+    get_magnum_cluster,
+    get_magnum_cluster_template,
+    get_magnum_nodegroup,
+    list_magnum_cluster_templates,
+    list_magnum_clusters,
+    list_magnum_nodegroups,
+)
 from .services.monitoring import (
     get_availability_zones,
     get_hypervisor_details,

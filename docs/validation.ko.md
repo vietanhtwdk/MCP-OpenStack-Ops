@@ -1326,3 +1326,12 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   67108864가 표시되었으며, 새 설치였는지 업데이트였는지는 기록되지 않았습니다. 사용자는
   빈 기본값이 없는 5.1.4도 비교했으며, Rally 리포트 디렉터리를 비웠을 때의 문제가
   5.1.5에서 고쳐졌다고 보고했습니다. Docker Compose 마운트는 점검하지 않았습니다.
+
+- **Magnum targeted check (2026-12-07 UTC; 부분; upstream `c4fd1db` 기반 작업
+  트리):** `get_magnum_clusters`, `get_magnum_cluster_templates`,
+  `get_magnum_nodegroups`를 테스트 클라우드 1곳에서 관리자로 프로세스 내에서
+  호출했습니다. 페이징과 `all_projects=true`를 쓴 클러스터 목록, 클러스터 하나,
+  템플릿 목록, 클러스터의 nodegroup 목록이 결과를 반환했습니다. 템플릿 하나나
+  nodegroup 하나 조회와 `get_magnum_template_diff`는 live로 실행하지 않았으며
+  **Live unverified**입니다. 로컬 단위 테스트는 페이징, 프로젝트 필터링,
+  `all_projects` 스위치, not-found 분류, 템플릿 diff를 다룹니다.

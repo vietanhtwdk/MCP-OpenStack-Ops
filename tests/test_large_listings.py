@@ -146,6 +146,7 @@ NOT_LISTS = {
     'get_key_manager_quotas': 'quota values of one project',
     'get_load_balancer_details': 'one load balancer',
     'get_load_balancer_status': 'status tree of one load balancer',
+    'get_magnum_template_diff': 'differences between two templates',
     'get_project_details': 'one project with counts',
     'get_quota': 'quota limits and usage counts',
     'get_rally_report_analysis': 'analysis of one Rally report file',
@@ -155,9 +156,15 @@ NOT_LISTS = {
     'get_server_volumes': 'volumes attached to one instance',
     'get_usage_statistics': 'aggregated usage',
 }
-# List tools over local files, not OpenStack; they page in memory with Page
-# and are tested in their own test module.
-LOCAL_PAGED = {'get_rally_report_list': 'tests/test_rally_reports.py'}
+# List tools the OpenStack fake cannot model (local files, the Magnum API, the
+# Kubernetes API); they page in memory with Page and are tested in their own
+# test module.
+LOCAL_PAGED = {
+    'get_magnum_cluster_templates': 'tests/test_magnum.py',
+    'get_magnum_clusters': 'tests/test_magnum.py',
+    'get_magnum_nodegroups': 'tests/test_magnum.py',
+    'get_rally_report_list': 'tests/test_rally_reports.py',
+}
 # Tools backed by REST calls the SDK fake does not model; their REST listing
 # is replaced (see _install_rest_sources) and the SDK call checks skip them.
 REST_BACKED = {'get_alarms', 'get_gnocchi_metrics', 'get_gnocchi_resources',

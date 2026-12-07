@@ -764,6 +764,20 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | `rally task report`가 쓴 파일 목록 보기(대응하는 Rally CLI 없음) | `get_rally_report_list` | ✅ | `RALLY_REPORT_DIR` 필요. 리포트 이름을 최신순으로 JSON, HTML 파일과 함께 다른 목록 도구처럼 한 페이지씩 나열함(`limit`, `marker`, `include_total_count`). 하위 디렉터리, 숨김 파일, 심볼릭 링크, Rally 리포트가 아닌 파일은 건너뜀(개수만 셈). 2026-12-07 추가. 2026-12-07 targeted check(같은 작업 트리의 in-process MCP 클라이언트, Kolla 랩의 Rally 5.2.0 리포트): 리포트 3개가 나열되었고 심볼릭 링크 1개와 Rally가 아닌 파일 1개는 건너뜀. 2026-12-07 Claude Desktop 점검(`.mcpb` 5.1.5, 사용자가 수행): Rally 리포트 디렉터리를 비우면 Rally 도구가 목록에 없었고, 디렉터리를 고르면 목록에 나타나 리포트를 반환했으며, 크기 제한 1000바이트에서는 `REPORT_TOO_LARGE`를 반환함. Docker Compose 마운트는 **⚠️ Live unverified** |
 | `rally task detailed`, 두 `rally task report` 결과 비교 | `get_rally_report_analysis` | ✅ | `RALLY_REPORT_DIR` 필요. `get_rally_report_list`가 반환한 이름만 받으며 경로와 URL은 거부함. JSON(`rally task report --json`)을 먼저 읽고 JSON이 없을 때만 HTML을 읽음. 오류별로 묶은 실패와 traceback, 추정(heuristic)한 cloud / task_or_client / unknown 구분, workload별 결과, 성능 이상치, `baseline`을 주면 비교 결과를 반환함. 필터 `workload`, `service`, `status`, `task`, `format`은 markdown 또는 json. 자격 증명처럼 보이는 값만 가리며, 출력이 줄면 빠진 내용을 알림. 2026-12-07 추가. 2026-12-07 targeted check(같은 조건): JSON과 HTML 리포트, 실패만 보기 필터, `service` 필터, workload 하나의 상세, baseline 비교가 결과를 반환했고, 경로, URL, Rally가 아닌 파일은 오류를 반환함. 2026-12-07 Claude Desktop 점검(`.mcpb` 5.1.5, 사용자가 수행): Rally 리포트 디렉터리를 비우면 Rally 도구가 목록에 없었고, 디렉터리를 고르면 목록에 나타나 리포트를 반환했으며, 크기 제한 1000바이트에서는 `REPORT_TOO_LARGE`를 반환함. Docker Compose 마운트는 **⚠️ Live unverified** |
 
+### 13. ☸️ **컨테이너 인프라 (Magnum)**
+
+읽기 전용입니다. openstacksdk의 Magnum 리소스에는 health, 프로젝트, nodegroup
+정보가 없으므로 이 도구들은 최신 microversion으로 Magnum API를 직접 호출합니다.
+목록 보기는 요약일 뿐이므로 나열된 클러스터를 다시 조회해 상세 정보를 가져오지만,
+반환되는 페이지에 있는 클러스터만 조회합니다.
+
+| OpenStack CLI 명령 | MCP 도구 | 상태 | 비고 |
+|---------------------|---------|------|------|
+| `openstack coe cluster list`, `openstack coe cluster show` | `get_magnum_clusters` (`cluster`) | ✅ | 목록 행에 `status`, `status_reason`, `health_status`, `health_status_reason`, `project_id`, `project_name`이 있음. `cluster`를 주면 주소, 레이블, 템플릿 대비 `labels_added`/`labels_overridden`/`labels_skipped`, 템플릿과 nodegroup 요약을 가진 클러스터 하나를 조회. 기본값은 현재 프로젝트의 클러스터만 남기며 페이지를 읽은 뒤 걸러내므로 한 페이지에 `limit`보다 적은 클러스터가 있을 수 있음. `all_projects=true`는 `ALLOW_CROSS_PROJECT_READ=true`가 필요하고 `scope`를 추가하며 `cluster`와 함께 쓸 수 없음. 2026-12-07 UTC targeted check(관리자, 테스트 클라우드 1곳, 같은 작업 트리에서 프로세스 내 호출): 목록, 클러스터 하나, 페이징이 결과를 반환 |
+| `openstack coe cluster template list`, `openstack coe cluster template show` | `get_magnum_cluster_templates` (`template`) | ✅ | 목록은 요약이고 `template`을 주면 모든 설정과 레이블을 조회. 2026-12-07 UTC targeted check(같은 조건): 목록과 페이징이 결과를 반환. 템플릿 하나 조회는 반복하지 않았으며 이 리비전에서 **⚠️ Live unverified** |
+| `openstack coe nodegroup list`, `openstack coe nodegroup show` | `get_magnum_nodegroups` (`cluster`, `nodegroup`) | ✅ | 목록은 role, 노드 수, 상태, flavor를 제공하고 `nodegroup`을 주면 `status_reason`, 레이블, 노드 주소와 함께 하나를 조회. 2026-12-07 UTC targeted check(같은 조건): 클러스터의 nodegroup 목록이 결과를 반환. nodegroup 하나 조회는 이 리비전에서 **⚠️ Live unverified** |
+| 두 `openstack coe cluster template show` 출력 비교(CLI 대응 없음) | `get_magnum_template_diff` | ⚠️ Live unverified | 값이 다른 스칼라 필드와, 한쪽에만 있거나 값이 다른 레이블을 나열. 단위 테스트로만 검증 |
+
 ---
 
 ### API 전제 조건과 결과 의미
