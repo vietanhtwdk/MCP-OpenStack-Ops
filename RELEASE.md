@@ -1,5 +1,51 @@
 # Release Notes
 
+## 2026-12-07 Magnum and CAPI Visibility, Octavia Fixes
+
+### Bug Fixes
+
+- `get_load_balancer_details`: pools were fetched with an unsupported
+  `listener_id` filter (HTTP 400), so no details came back at all. Pools are
+  now matched to listeners via the load balancer's pools, and a failing
+  sub-call returns partial results with a `warnings` list.
+- Listener queries used a filter kwarg the SDK silently ignores, so every
+  load balancer's listeners were returned; they are now filtered by load
+  balancer.
+- `get_load_balancer_amphorae` / `get_amphora_by_id`: output now includes the
+  parent load balancer's provisioning and operating status.
+- Timestamps: an absent value (e.g. an unfinished action's `finish_time`) was
+  reported as the current time; it is now `null`.
+- `get_heat_stacks`: new `all_projects` option. Magnum clusters using the CAPI
+  driver create no Heat stacks, so an empty result is expected for them.
+
+### New Tools
+
+- **Magnum (COE)**, read-only: `list_magnum_clusters` (status, status_reason,
+  health_status and per-node health reasons), `get_magnum_cluster` (adds label
+  provenance versus the template and a nodegroup summary),
+  `list_magnum_cluster_templates`, `get_magnum_cluster_template`,
+  `diff_magnum_cluster_templates`, `list_magnum_nodegroups`,
+  `get_magnum_nodegroup`.
+- **CAPI management cluster**, read-only: `list_capi_clusters`,
+  `get_capi_cluster` (Cluster, OpenStackCluster, KubeadmControlPlane and
+  Machines with conditions and failure reasons), `get_capi_controller_health`
+  (CAPI/CAPO controller deployments and pods), and
+  `map_magnum_to_capi_cluster` (Magnum UUID/name <-> CAPI cluster name).
+
+### Configuration
+
+- The CAPI tools need `CAPI_KUBECONFIG` (optional: `CAPI_KUBE_CONTEXT`,
+  `CAPI_NAMESPACE`, `CAPI_CONTROLLER_NAMESPACES`). The default kubeconfig is
+  never used. Adds the `kubernetes` client dependency.
+
+### Verification
+
+Magnum and Octavia changes were checked against a live cluster. The CAPI tools
+were checked against a throwaway local Kubernetes cluster with stub CRDs
+(including both `v1beta1` and `v1beta2` API groups and failing
+machines/controllers), not against a real CAPI management cluster. Test suite:
+17 passed.
+
 ## 2026-10-09 Cross-Project Visibility and Debugging Tools
 
 Six commits adding opt-in cross-project (admin-scoped) visibility, fixing
