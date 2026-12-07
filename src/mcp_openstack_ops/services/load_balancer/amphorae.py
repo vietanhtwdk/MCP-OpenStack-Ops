@@ -13,6 +13,29 @@ from ...connection import get_openstack_connection
 logger = logging.getLogger(__name__)
 
 
+def _lb_status_context(conn, lb_id: str | None, cache: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """Parent load balancer name/status for an amphora, cached per LB ID.
+
+    An amphora in ERROR is hard to interpret without knowing whether its
+    parent LB is itself ERROR, DEGRADED, or still ONLINE.
+    """
+    if not lb_id:
+        return None
+    if lb_id not in cache:
+        try:
+            lb = conn.load_balancer.get_load_balancer(lb_id)
+            cache[lb_id] = {
+                'id': lb_id,
+                'name': getattr(lb, 'name', None),
+                'provisioning_status': getattr(lb, 'provisioning_status', None),
+                'operating_status': getattr(lb, 'operating_status', None),
+            }
+        except Exception as e:
+            logger.warning(f"Could not get load balancer {lb_id} for amphora context: {e}")
+            cache[lb_id] = {'id': lb_id, 'error': f'could not fetch load balancer: {e!s}'}
+    return cache[lb_id]
+
+
 def get_amphora_by_id(amphora_id: str) -> dict[str, Any]:
     """
     Get a single Octavia amphora by its own ID, admin-scoped across all
@@ -45,6 +68,7 @@ def get_amphora_by_id(amphora_id: str) -> dict[str, Any]:
             'amphora': {
                 'id': amphora.id,
                 'loadbalancer_id': getattr(amphora, 'loadbalancer_id', None),
+                'load_balancer': _lb_status_context(conn, getattr(amphora, 'loadbalancer_id', None), {}),
                 'compute_id': getattr(amphora, 'compute_id', None),
                 'lb_network_ip': getattr(amphora, 'lb_network_ip', None),
                 'vrrp_ip': getattr(amphora, 'vrrp_ip', None),
@@ -90,11 +114,11 @@ def get_load_balancer_amphorae(lb_name_or_id: str = "", **kwargs) -> dict[str, A
         
         if loadbalancer_id:
             # Find specific load balancer
-            lb = conn.load_balancer.find_load_balancer(lb_name_or_id)
+            lb = conn.load_balancer.find_load_balancer(loadbalancer_id)
             if not lb:
                 return {
                     'success': False,
-                    'message': f'Load balancer not found: {lb_name_or_id}'
+                    'message': f'Load balancer not found: {loadbalancer_id}'
                 }
             amphorae = list(conn.load_balancer.amphorae(loadbalancer_id=lb.id))
         else:
@@ -102,10 +126,12 @@ def get_load_balancer_amphorae(lb_name_or_id: str = "", **kwargs) -> dict[str, A
             amphorae = list(conn.load_balancer.amphorae())
         
         amphora_details = []
+        lb_cache: dict[str, dict[str, Any]] = {}
         for amphora in amphorae:
             amphora_info = {
                 'id': amphora.id,
                 'loadbalancer_id': getattr(amphora, 'loadbalancer_id', None),
+                'load_balancer': _lb_status_context(conn, getattr(amphora, 'loadbalancer_id', None), lb_cache),
                 'compute_id': getattr(amphora, 'compute_id', None),
                 'lb_network_ip': getattr(amphora, 'lb_network_ip', None),
                 'vrrp_ip': getattr(amphora, 'vrrp_ip', None),

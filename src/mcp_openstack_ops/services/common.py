@@ -18,17 +18,19 @@ logger = logging.getLogger(__name__)
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
-def dual_timestamp(value: Any = None) -> dict[str, str] | None:
+def dual_timestamp(value: Any) -> dict[str, str] | None:
     """
-    Return {'utc': ..., 'ict': ...} ISO 8601 timestamps for a datetime,
-    an ISO-formatted string, or None (meaning now).
+    Return {'utc': ..., 'ict': ...} ISO 8601 timestamps for a datetime or an
+    ISO-formatted string. Naive values are treated as UTC (that's what the
+    OpenStack APIs return).
 
-    Returns None if value is given but cannot be parsed, so callers can
-    distinguish "no timestamp available" from a real one.
+    Returns None for a missing/None/unparseable value, so an absent
+    timestamp (e.g. an unfinished action's finish_time) stays absent
+    instead of being reported as the current time.
     """
-    if value is None:
-        dt = datetime.now(timezone.utc)
-    elif isinstance(value, datetime):
+    if value is None or value == '':
+        return None
+    if isinstance(value, datetime):
         dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
     else:
         try:

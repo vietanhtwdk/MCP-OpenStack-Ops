@@ -59,7 +59,7 @@ def get_load_balancer_list(limit: int = 50, offset: int = 0, include_all: bool =
         for lb in load_balancers:
             try:
                 # Get listeners for this load balancer
-                listeners = list(conn.load_balancer.listeners(loadbalancer_id=lb.id))
+                listeners = list(conn.load_balancer.listeners(load_balancer_id=lb.id))
                 listener_summary = []
                 
                 for listener in listeners:
@@ -178,21 +178,49 @@ def get_load_balancer_details(lb_name_or_id: str) -> dict[str, Any]:
             'updated_at': str(lb.updated_at) if hasattr(lb, 'updated_at') else 'N/A'
         }
         
-        # Get listeners
-        listeners = list(conn.load_balancer.listeners(loadbalancer_id=lb.id))
+        # Each sub-call below is isolated: a failure in one (e.g. a pool
+        # lookup the API rejects) is recorded in 'warnings' and the rest of
+        # the response - including the LB's own provisioning/operating
+        # status above - is still returned.
+        warnings = []
+
+        try:
+            listeners = list(conn.load_balancer.listeners(load_balancer_id=lb.id))
+        except Exception as e:
+            warnings.append(f'Could not list listeners: {e!s}')
+            listeners = []
+
+        # The pools API rejects a listener_id filter (HTTP 400), so fetch
+        # all of this LB's pools once and match them to listeners via the
+        # listener IDs each pool reports.
+        try:
+            lb_pools = list(conn.load_balancer.pools(loadbalancer_id=lb.id))
+        except Exception as e:
+            warnings.append(f'Could not list pools: {e!s}')
+            lb_pools = []
+
         listener_details = []
-        
         for listener in listeners:
-            # Get pools for this listener
-            pools = list(conn.load_balancer.pools(listener_id=listener.id))
+            pools = [
+                p for p in lb_pools
+                if listener.id in [li.get('id') for li in (getattr(p, 'listeners', None) or [])]
+                or getattr(listener, 'default_pool_id', None) == p.id
+            ]
             pool_summary = []
-            
+
             for pool in pools:
-                # Get members for this pool
-                members = list(conn.load_balancer.members(pool_id=pool.id))
-                member_summary = [{'id': m.id, 'address': m.address, 'protocol_port': m.protocol_port} for m in members]
-                
-                pool_info = {
+                member_summary = []
+                try:
+                    members = list(conn.load_balancer.members(pool.id))
+                    member_summary = [
+                        {'id': m.id, 'address': m.address, 'protocol_port': m.protocol_port,
+                         'operating_status': getattr(m, 'operating_status', None)}
+                        for m in members
+                    ]
+                except Exception as e:
+                    warnings.append(f'Could not list members of pool {pool.id}: {e!s}')
+
+                pool_summary.append({
                     'id': pool.id,
                     'name': pool.name,
                     'protocol': pool.protocol,
@@ -200,10 +228,9 @@ def get_load_balancer_details(lb_name_or_id: str) -> dict[str, Any]:
                     'admin_state_up': pool.is_admin_state_up,
                     'members': member_summary,
                     'member_count': len(member_summary)
-                }
-                pool_summary.append(pool_info)
-            
-            listener_info = {
+                })
+
+            listener_details.append({
                 'id': listener.id,
                 'name': listener.name,
                 'protocol': listener.protocol,
@@ -211,12 +238,13 @@ def get_load_balancer_details(lb_name_or_id: str) -> dict[str, Any]:
                 'admin_state_up': listener.is_admin_state_up,
                 'pools': pool_summary,
                 'pool_count': len(pool_summary)
-            }
-            listener_details.append(listener_info)
-        
+            })
+
         lb_details['listeners'] = listener_details
         lb_details['listener_count'] = len(listener_details)
-        
+        if warnings:
+            lb_details['warnings'] = warnings
+
         return {
             'success': True,
             'load_balancer': lb_details

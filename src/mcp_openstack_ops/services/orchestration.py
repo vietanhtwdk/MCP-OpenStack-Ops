@@ -81,10 +81,19 @@ def get_heat_stack(stack_id: str) -> dict[str, Any]:
         }
 
 
-def get_heat_stacks() -> list[dict[str, Any]]:
+def get_heat_stacks(all_projects: bool = False) -> list[dict[str, Any]]:
     """
     Get list of Heat stacks for current project.
-    
+
+    Note: Magnum clusters using the CAPI driver do not create Heat stacks at
+    all - an empty result from this tool is expected for a CAPI-driver
+    cluster, not necessarily a sign Heat is broken or misconfigured.
+
+    Args:
+        all_projects: If True, list stacks across every project instead of
+            just the current one (default: False). OS_ALLOW_ALL_PROJECTS
+            can also enable this cluster-wide.
+
     Returns:
         List of stack dictionaries for current project
     """
@@ -95,7 +104,7 @@ def get_heat_stacks() -> list[dict[str, Any]]:
 
         # Check if Heat service is available
         try:
-            all_projects = is_all_projects_allowed()
+            all_projects = all_projects or is_all_projects_allowed()
             if all_projects:
                 logger.warning("OS_ALLOW_ALL_PROJECTS enabled - skipping per-project filtering for heat stacks")
             # Test Heat service availability

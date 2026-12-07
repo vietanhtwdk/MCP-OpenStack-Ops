@@ -90,7 +90,7 @@ def get_load_balancer_listeners(lb_name_or_id: str) -> dict[str, Any]:
             }
         
         # Get listeners
-        listeners = list(conn.load_balancer.listeners(loadbalancer_id=lb.id))
+        listeners = list(conn.load_balancer.listeners(load_balancer_id=lb.id))
         listener_details = []
         
         for listener in listeners:
