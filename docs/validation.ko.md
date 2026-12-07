@@ -1343,3 +1343,14 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   테스트는 두 CRD 버전의 condition 파싱, 실패 추출, 오류 분류, kubeconfig 없음,
   페이징, 그리고 관리 클러스터 도구 두 개가 `CAPI_KUBECONFIG`가 설정된 때만
   등록되는지를 다룹니다.
+
+- **코드 모드(2026-12-07 UTC; 부분; upstream `c4fd1db` 기반 작업 트리):**
+  `MCP_TOOL_MODE=code`에서 프로세스 내 MCP 클라이언트가 `openstack_execute`와
+  `openstack_search_functions`만 나열했습니다. `openstack_execute` 호출 한 번이
+  테스트 클라우드 1곳에서 관리자로 live 호출 두 개(`get_magnum_clusters`,
+  `get_network_ports`)를 실행했고 371자를 반환했으며, `openstack_search_functions`로
+  `get_magnum_nodegroups`를 조회하면 시그니처와 문서를 반환했습니다. 로컬 단위
+  테스트는 샌드박스 제한과 거부되는 구문, 인자 매핑, 읽기 전용 허용 목록, 모드별
+  도구 목록을 다룹니다. 코드 모드와 멀티 유저(요청별) 자격 증명의 조합은
+  **Live unverified**이며, 각 호출이 호출자 자신의 요청 안에서 실행된다는 점에
+  의존합니다.

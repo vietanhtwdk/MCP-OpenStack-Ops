@@ -294,6 +294,7 @@ VS Code 확장으로 쓰는 Claude Code는 둘 다 지원하며, 다중 사용�
 | [보안 가이드](docs/security.ko.md) | 클라이언트별 인증 지원 현황, 프로젝트 격리, 읽기 전용 기본값, Bearer 인증 |
 | [다중 사용자 가이드](docs/multi-user-guide.ko.md) | 사용자별 Application Credential 인증 (실험 기능) |
 | [cross-project 조회 가이드](docs/cross-project-guide.ko.md) | 고급 선택 기능: 여러 프로젝트 조회, 방식, 필요한 OpenStack 정책 |
+| [코드 모드 가이드](docs/code-mode.ko.md) | 선택적 토큰 최적화: 읽기 도구를 읽기 전용 Python으로 다루는 도구 두 개, 설정, 안전 모델 |
 | [Barbican과 TLS 가이드](docs/barbican-tls-guide.ko.md) | Barbican 사전 조건, 시크릿 payload를 제외한 이유, 자체 서명 인증서, `TERMINATED_HTTPS` 리스너, non-terminated HTTPS(TLS passthrough)와 backend re-encryption, client authentication(mTLS) 단계별 절차 |
 | [Heat 오토스케일링 튜토리얼](docs/heat-autoscaling-tutorial.ko.md) | `TERMINATED_HTTPS` 로드밸런서와 Aodh 기반 웹서버 오토스케일링을 쓰는 Heat 스택: 요청, 템플릿, 확인, 스케일링 실습 |
 | [개발 가이드](docs/development.ko.md) | 테스트, live 도구 점검, 도구 추가, 기여 방법 |

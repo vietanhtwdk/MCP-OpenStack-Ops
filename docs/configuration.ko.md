@@ -63,6 +63,7 @@ Options:
 | `INSTANCE_FILTER_MAX_MATCHES` | 필터(`name_contains`, `status`, `flavor_contains`, `image_contains`)를 쓰는 `set_instance` 호출이 작업할 수 있는 최대 인스턴스 수 | `100` | 양의 정수. 더 많이 일치하면 어떤 인스턴스에도 작업하지 않고 거부. 잘못된 값이면 이런 호출이 실패. `LIST_MAX_LIMIT`와 무관하며, 일치 항목은 내부에서 한 번의 목록 조회로 모음 |
 | `RALLY_REPORT_DIR` | 선택 도구 `get_rally_report_list`, `get_rally_report_analysis`가 읽을 Rally task 리포트 디렉터리 | 비어 있음 | 서버 시작 시 읽음. 비어 있으면 두 도구를 등록하지 않음. 소스 체크아웃의 `.env`에만 두면 안 되고 서버 환경 변수로 줘야 함. [Rally 리포트 분석](#rally-리포트-분석) 참고 |
 | `RALLY_REPORT_MAX_BYTES` | Rally 리포트 도구가 읽는 리포트 파일의 최대 크기 | `67108864` (64 MiB) | 양의 정수. 더 큰 파일은 거부. 잘못된 값이면 Rally 리포트 호출이 실패 |
+| `MCP_TOOL_MODE` | `full`은 기존 도구를 등록하고 `code`는 `openstack_search_functions`와 `openstack_execute`만 등록 | `full` | 서버 시작 시 읽음. 다른 값은 서버를 중단시킴. [코드 모드 가이드](code-mode.ko.md) 참고. 같은 문서에 `MCP_CODE_TIMEOUT`, `MCP_CODE_MAX_CALLS`, `MCP_CODE_MAX_OUTPUT`, `MCP_CODE_MEMORY_MB`도 있음 |
 | `CAPI_KUBECONFIG` | 선택 도구 `get_capi_clusters`, `get_capi_controller_health`가 읽을 Cluster API(CAPI) 관리 클러스터의 kubeconfig 파일 | 비어 있음 | 서버 시작 시 읽음. 비어 있으면 두 도구를 등록하지 않으며 기본 kubeconfig는 절대 사용하지 않음. 소스 체크아웃의 `.env`에만 두면 안 되고 서버 환경 변수로 줘야 함. get/list 호출만 하므로 읽기 전용 자격 증명이면 충분하며, 파일이 없으면 도구를 호출할 때 보고함 |
 | `CAPI_KUBE_CONTEXT` | 사용할 kubeconfig context | 파일의 현재 context | 선택 |
 | `CAPI_NAMESPACE` | Magnum의 CAPI 객체가 있는 네임스페이스 | `magnum-system` | `get_capi_clusters`의 기본값이자 `get_magnum_capi_mapping`의 존재 확인에 사용 |

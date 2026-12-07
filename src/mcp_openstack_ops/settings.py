@@ -102,3 +102,47 @@ def capi_kubeconfig() -> str:
 def capi_namespace() -> str:
     """Namespace holding Magnum's Cluster API objects: CAPI_NAMESPACE or magnum-system."""
     return os.environ.get('CAPI_NAMESPACE', '').strip() or DEFAULT_CAPI_NAMESPACE
+
+
+TOOL_MODES = ('full', 'code')
+
+
+def tool_mode() -> str:
+    """Which tools the server registers: MCP_TOOL_MODE.
+
+    ``full`` (the default) registers the usual tools. ``code`` registers only
+    openstack_search_functions and openstack_execute, which reach the
+    read-only tools from sandboxed Python and keep the tool schema small.
+    """
+    raw = os.environ.get('MCP_TOOL_MODE', '').strip().lower()
+    if not raw:
+        return 'full'
+    if raw not in TOOL_MODES:
+        raise ValueError(f"MCP_TOOL_MODE must be one of {', '.join(TOOL_MODES)}, got {raw!r}")
+    return raw
+
+
+DEFAULT_CODE_TIMEOUT = 60
+DEFAULT_CODE_MAX_OUTPUT = 8000
+DEFAULT_CODE_MAX_CALLS = 200
+DEFAULT_CODE_MEMORY_MB = 512
+
+
+def code_timeout() -> int:
+    """Seconds one openstack_execute run may take: MCP_CODE_TIMEOUT."""
+    return positive_int_setting('MCP_CODE_TIMEOUT', DEFAULT_CODE_TIMEOUT)
+
+
+def code_max_output() -> int:
+    """Characters of printed output or result openstack_execute returns: MCP_CODE_MAX_OUTPUT."""
+    return positive_int_setting('MCP_CODE_MAX_OUTPUT', DEFAULT_CODE_MAX_OUTPUT)
+
+
+def code_max_calls() -> int:
+    """Tool calls one openstack_execute run may make: MCP_CODE_MAX_CALLS."""
+    return positive_int_setting('MCP_CODE_MAX_CALLS', DEFAULT_CODE_MAX_CALLS)
+
+
+def code_memory_mb() -> int:
+    """Memory limit of the sandbox process in MB: MCP_CODE_MEMORY_MB."""
+    return positive_int_setting('MCP_CODE_MEMORY_MB', DEFAULT_CODE_MEMORY_MB)

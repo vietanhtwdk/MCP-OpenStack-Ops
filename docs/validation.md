@@ -1590,3 +1590,15 @@ an earlier full summary.
   both CRD versions, failure extraction, error classification, the missing
   kubeconfig case, paging, and that the two management-cluster tools are
   registered only when `CAPI_KUBECONFIG` is set.
+
+- **Code mode (2026-12-07 UTC; partial; working tree based on upstream
+  `c4fd1db`):** With `MCP_TOOL_MODE=code`, an in-process MCP client listed only
+  `openstack_execute` and `openstack_search_functions`. One `openstack_execute`
+  call made two live calls (`get_magnum_clusters`, `get_network_ports`) as an
+  administrator on one test cloud and returned 371 characters; looking up
+  `get_magnum_nodegroups` with `openstack_search_functions` returned its
+  signature and documentation. Local unit tests cover the sandbox limits and
+  rejected constructs, argument mapping, the read-only allowlist, and which
+  tools each mode lists. Code mode together with multi-user (per-request)
+  credentials is **Live unverified**; it rests on each call running in the
+  caller's own request.
