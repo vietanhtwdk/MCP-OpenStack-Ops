@@ -633,12 +633,62 @@ Options:
 | **MCP Server Configuration** |
 | `MCP_LOG_LEVEL` | Logging level | `INFO` | Development debugging |
 | `ALLOW_MODIFY_OPERATIONS` | Enable modify operations | `false` | Safety control for state modifications |
+| `MCP_TOOL_MODE` | `full` registers every tool plus the code pair; `code` registers only `openstack_execute` + `openstack_search_functions` | `full` | Token optimization - see [Code Mode](#code-mode-token-optimization) |
+| `MCP_CODE_TIMEOUT` / `MCP_CODE_MAX_OUTPUT` / `MCP_CODE_MAX_CALLS` / `MCP_CODE_MEMORY_MB` | Code mode limits | `60` s / `8000` chars / `200` calls / `512` MB | Per `openstack_execute` run |
 | `FASTMCP_TYPE` | Transport type | `stdio` | Rarely needed to change |
 | `FASTMCP_HOST` | HTTP host address | `127.0.0.1` | For HTTP mode only |
 | `FASTMCP_PORT` | HTTP port number | `8080` | For HTTP mode only |
 | **Authentication (Optional)** |
 | `REMOTE_AUTH_ENABLE` | Enable Bearer token authentication for streamable-http mode | `false` | Production security |
 | `REMOTE_SECRET_KEY` | Secret key for Bearer token authentication | Required when auth enabled | Production security |
+
+---
+
+## Code Mode (Token Optimization)
+
+Every registered MCP tool puts its schema into the model's context on every
+session. With ~85 tools that is roughly 18k tokens before any work starts, and
+each result is returned in full even when only two fields matter.
+
+Set `MCP_TOOL_MODE=code` to register just two tools (~400 tokens of schema):
+
+| Tool | Purpose |
+|------|---------|
+| `openstack_search_functions(query)` | Find callable functions: keyword -> names + signatures, exact name -> full docs, empty -> all names |
+| `openstack_execute(code)` | Run short Python with every read-only function predefined; filter/aggregate in code and `print()` only the answer |
+
+```python
+# what the agent sends to openstack_execute
+ports = list_ports(network="shared-net")["ports"]
+show(count_by(ports, "project_name"))
+show(pick([p for p in ports if p["status"] != "ACTIVE"], "id", "status"))
+```
+
+Only the printed output comes back, instead of every port in full.
+
+Works in any MCP client - no shell needed. Set `MCP_TOOL_MODE=code` in the
+server's `env` (for Claude Code: `claude mcp add -e MCP_TOOL_MODE=code ...`).
+`full` (default) keeps every individual tool, now returning compact JSON.
+
+**Safety model**
+
+- Code mode is **read-only by construction**: only `get_*`, `list_*`, `search_*`,
+  `diff_*`, `map_*` functions exist in the sandbox. `set_*` functions are never
+  exposed, regardless of `ALLOW_MODIFY_OPERATIONS`.
+- Code runs in a **separate process with an empty environment and no
+  site-packages**. It holds no credentials and no OpenStack connection; it can
+  only ask the server to call allowlisted functions.
+- Code is checked against an AST allowlist first: no imports, files, network,
+  classes, `with`/`match`, `eval`/`exec`/`getattr`-style builtins, or
+  `_underscore` attributes. Helpers (`json`, `re`, `math`, ...) are curated
+  objects, not real modules.
+- Limits: wall-clock timeout, CPU and memory limits (POSIX), call budget, and
+  output size cap.
+
+This protects against accidental damage and prompt-injected code in tool
+output. It is not a hardened boundary against a determined attacker who is
+allowed to run arbitrary code - don't expose `openstack_execute` to untrusted
+users.
 
 ---
 

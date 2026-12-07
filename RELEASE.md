@@ -1,5 +1,18 @@
 # Release Notes
 
+## 2026-12-08 Token Optimization: Code Mode
+
+- All tools now return compact JSON (about 26-34% fewer output tokens).
+- New `MCP_TOOL_MODE=code` registers only `openstack_search_functions` and
+  `openstack_execute`: tool-schema context drops from about 18.8k to about
+  0.4k tokens, and the agent filters/aggregates results in code instead of
+  receiving them whole.
+- `openstack_execute` runs agent Python in a separate, credential-less
+  process (AST allowlist, curated helpers, CPU/memory/time/call/output
+  limits) against read-only functions only. `set_*` functions are never
+  exposed. See "Code Mode" in the README for the safety model.
+- Default mode stays `full` (every tool, plus the two code tools).
+
 ## 2026-12-07 Magnum and CAPI Visibility, Octavia Fixes
 
 ### Bug Fixes
