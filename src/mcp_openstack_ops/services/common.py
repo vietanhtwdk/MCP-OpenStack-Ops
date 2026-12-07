@@ -60,6 +60,9 @@ def classify_openstack_error(exc: Exception) -> str:
         return 'not_found'
 
     status_code = getattr(exc, 'status_code', None)
+    if status_code is None:
+        # Raw requests errors (raise_for_status) keep the code on .response
+        status_code = getattr(getattr(exc, 'response', None), 'status_code', None)
     if status_code == 404:
         return 'not_found'
     if status_code in (401, 403):

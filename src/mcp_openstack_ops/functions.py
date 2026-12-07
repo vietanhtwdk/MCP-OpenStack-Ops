@@ -112,6 +112,15 @@ __all__ = [
     "set_image_metadata",
     "set_image_visibility",
 
+    # Re-exported from services.magnum
+    "list_magnum_clusters",
+    "get_magnum_cluster",
+    "list_magnum_cluster_templates",
+    "get_magnum_cluster_template",
+    "diff_magnum_cluster_templates",
+    "list_magnum_nodegroups",
+    "get_magnum_nodegroup",
+
     # Re-exported from services.placement
     "get_allocations",
     "get_resource_provider",
@@ -1136,6 +1145,17 @@ from .services.load_balancer import (
     set_load_balancer_pool,
     set_load_balancer_pool_member,
     set_load_balancer_quota,
+)
+
+# Import magnum functions from services
+from .services.magnum import (
+    diff_magnum_cluster_templates,
+    get_magnum_cluster,
+    get_magnum_cluster_template,
+    get_magnum_nodegroup,
+    list_magnum_cluster_templates,
+    list_magnum_clusters,
+    list_magnum_nodegroups,
 )
 
 # Import monitoring functions from services  
