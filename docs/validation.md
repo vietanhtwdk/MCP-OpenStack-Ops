@@ -1581,3 +1581,12 @@ an earlier full summary.
   not run live and are **Live unverified**. Local unit tests cover paging,
   project filtering, the `all_projects` switch, not-found classification and
   the template diff.
+
+- **Cluster API tools (2026-12-07; local unit tests only):** `get_capi_clusters`,
+  `get_capi_controller_health` and `get_magnum_capi_mapping` were not run
+  against a real CAPI management cluster on this revision and are **Live
+  unverified**. An earlier version of the same code was exercised only against
+  a local test cluster with stub CRDs. Unit tests cover condition parsing in
+  both CRD versions, failure extraction, error classification, the missing
+  kubeconfig case, paging, and that the two management-cluster tools are
+  registered only when `CAPI_KUBECONFIG` is set.

@@ -340,6 +340,16 @@ def rally_report_tool(func):
         return mcp.tool(annotations=READ_ONLY_TOOL)(func)
     return func
 
+def capi_tool(func):
+    """Register a read-only CAPI management-cluster tool only when CAPI_KUBECONFIG is set.
+
+    Like RALLY_REPORT_DIR, the server's environment at start decides; without
+    a kubeconfig the server never contacts a Kubernetes cluster.
+    """
+    if settings.capi_kubeconfig():
+        return mcp.tool(annotations=READ_ONLY_TOOL)(func)
+    return func
+
 from .tools import register_all_tools
 
 # Register all MCP tool implementations

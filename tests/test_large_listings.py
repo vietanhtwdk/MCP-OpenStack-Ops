@@ -141,11 +141,13 @@ NOT_LISTS = {
     'get_floating_ip_port_forwardings': 'port forwardings of one floating IP',
     'get_gnocchi_aggregates': 'time series rows; limit caps rows per series',
     'get_gnocchi_measures': 'time series rows; limit caps rows',
+    'get_capi_controller_health': 'readiness of a few controller namespaces',
     'get_gnocchi_service_info': 'service configuration',
     'get_instance_by_name': 'one instance',
     'get_key_manager_quotas': 'quota values of one project',
     'get_load_balancer_details': 'one load balancer',
     'get_load_balancer_status': 'status tree of one load balancer',
+    'get_magnum_capi_mapping': 'the CAPI name of one Magnum cluster',
     'get_magnum_template_diff': 'differences between two templates',
     'get_project_details': 'one project with counts',
     'get_quota': 'quota limits and usage counts',
@@ -160,6 +162,7 @@ NOT_LISTS = {
 # Kubernetes API); they page in memory with Page and are tested in their own
 # test module.
 LOCAL_PAGED = {
+    'get_capi_clusters': 'tests/test_capi.py',
     'get_magnum_cluster_templates': 'tests/test_magnum.py',
     'get_magnum_clusters': 'tests/test_magnum.py',
     'get_magnum_nodegroups': 'tests/test_magnum.py',

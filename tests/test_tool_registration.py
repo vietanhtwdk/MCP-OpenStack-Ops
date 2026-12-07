@@ -24,7 +24,7 @@ async def verify():
     tools = {tool.name: tool for tool in await mcp.list_tools()}
     read_tools = [tool for tool in tools.values()
                   if tool.name.startswith(('get_', 'search_'))]
-    assert len(read_tools) == 76
+    assert len(read_tools) == 77
     def read_only_hint(tool):
         if tool.annotations is None:
             return None
@@ -149,9 +149,10 @@ asyncio.run(verify())
     result = subprocess.run(
         [sys.executable, '-c', script], check=False,
         cwd=Path(__file__).resolve().parents[1],
-        # RALLY_REPORT_DIR adds two read tools; the count below excludes them.
+        # RALLY_REPORT_DIR adds two read tools and CAPI_KUBECONFIG two more; the
+            # count below excludes them.
         env={**os.environ, 'ALLOW_MODIFY_OPERATIONS': str(enabled).lower(),
-             'RALLY_REPORT_DIR': ''},
+             'RALLY_REPORT_DIR': '', 'CAPI_KUBECONFIG': ''},
         capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 0, result.stderr

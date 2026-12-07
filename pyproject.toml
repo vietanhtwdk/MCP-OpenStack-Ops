@@ -13,6 +13,7 @@ dependencies = [
     "pre-commit>=4.6.0",
     "gnocchiclient>=7.2.0,<8",
     "cryptography>=42.0.0",
+    "kubernetes>=30.0.0",
 ]
 
 [project.optional-dependencies]

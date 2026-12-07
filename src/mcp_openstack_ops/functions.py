@@ -558,6 +558,13 @@ def get_compute_agents(
 
 # Load balancer functions are now modularized in services.load_balancer
 # Import compute functions from services
+# Import monitoring functions from services  
+from .services.capi import (
+    get_capi_cluster,
+    get_capi_controller_health,
+    list_capi_clusters,
+    map_magnum_to_capi_cluster,
+)
 from .services.compute import (
     create_server_backup,
     create_server_dump,
@@ -635,8 +642,6 @@ from .services.load_balancer import (
     set_load_balancer_pool_member,
     set_load_balancer_quota,
 )
-
-# Import monitoring functions from services  
 from .services.magnum import (
     diff_magnum_cluster_templates,
     get_magnum_cluster,

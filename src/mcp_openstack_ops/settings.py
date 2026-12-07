@@ -83,3 +83,22 @@ def endpoint_interface() -> str:
             f"OS_INTERFACE must be one of {', '.join(ENDPOINT_INTERFACES)}, "
             f"got {raw!r}")
     return raw
+
+
+DEFAULT_CAPI_NAMESPACE = 'magnum-system'
+
+
+def capi_kubeconfig() -> str:
+    """Kubeconfig of the Cluster API management cluster: CAPI_KUBECONFIG, or '' when unset.
+
+    The CAPI tools that read the management cluster are registered only when
+    this is set at server start. The default kubeconfig is never used, so the
+    tools cannot read an unrelated cluster by accident. The path is not
+    checked here; the tools report a missing file when they are called.
+    """
+    return os.environ.get('CAPI_KUBECONFIG', '').strip()
+
+
+def capi_namespace() -> str:
+    """Namespace holding Magnum's Cluster API objects: CAPI_NAMESPACE or magnum-system."""
+    return os.environ.get('CAPI_NAMESPACE', '').strip() or DEFAULT_CAPI_NAMESPACE

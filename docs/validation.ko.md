@@ -1335,3 +1335,11 @@ live 분류는 도구 단위(중복 없는 도구 수)로 세고, 단위 테스�
   nodegroup 하나 조회와 `get_magnum_template_diff`는 live로 실행하지 않았으며
   **Live unverified**입니다. 로컬 단위 테스트는 페이징, 프로젝트 필터링,
   `all_projects` 스위치, not-found 분류, 템플릿 diff를 다룹니다.
+
+- **Cluster API 도구(2026-12-07; 로컬 단위 테스트만):** `get_capi_clusters`,
+  `get_capi_controller_health`, `get_magnum_capi_mapping`은 이 리비전에서 실제
+  CAPI 관리 클러스터로 실행하지 않았으며 **Live unverified**입니다. 같은 코드의
+  이전 버전은 stub CRD를 둔 로컬 테스트 클러스터에서만 실행했습니다. 단위
+  테스트는 두 CRD 버전의 condition 파싱, 실패 추출, 오류 분류, kubeconfig 없음,
+  페이징, 그리고 관리 클러스터 도구 두 개가 `CAPI_KUBECONFIG`가 설정된 때만
+  등록되는지를 다룹니다.

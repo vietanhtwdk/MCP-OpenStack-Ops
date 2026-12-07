@@ -764,7 +764,7 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | `rally task report`가 쓴 파일 목록 보기(대응하는 Rally CLI 없음) | `get_rally_report_list` | ✅ | `RALLY_REPORT_DIR` 필요. 리포트 이름을 최신순으로 JSON, HTML 파일과 함께 다른 목록 도구처럼 한 페이지씩 나열함(`limit`, `marker`, `include_total_count`). 하위 디렉터리, 숨김 파일, 심볼릭 링크, Rally 리포트가 아닌 파일은 건너뜀(개수만 셈). 2026-12-07 추가. 2026-12-07 targeted check(같은 작업 트리의 in-process MCP 클라이언트, Kolla 랩의 Rally 5.2.0 리포트): 리포트 3개가 나열되었고 심볼릭 링크 1개와 Rally가 아닌 파일 1개는 건너뜀. 2026-12-07 Claude Desktop 점검(`.mcpb` 5.1.5, 사용자가 수행): Rally 리포트 디렉터리를 비우면 Rally 도구가 목록에 없었고, 디렉터리를 고르면 목록에 나타나 리포트를 반환했으며, 크기 제한 1000바이트에서는 `REPORT_TOO_LARGE`를 반환함. Docker Compose 마운트는 **⚠️ Live unverified** |
 | `rally task detailed`, 두 `rally task report` 결과 비교 | `get_rally_report_analysis` | ✅ | `RALLY_REPORT_DIR` 필요. `get_rally_report_list`가 반환한 이름만 받으며 경로와 URL은 거부함. JSON(`rally task report --json`)을 먼저 읽고 JSON이 없을 때만 HTML을 읽음. 오류별로 묶은 실패와 traceback, 추정(heuristic)한 cloud / task_or_client / unknown 구분, workload별 결과, 성능 이상치, `baseline`을 주면 비교 결과를 반환함. 필터 `workload`, `service`, `status`, `task`, `format`은 markdown 또는 json. 자격 증명처럼 보이는 값만 가리며, 출력이 줄면 빠진 내용을 알림. 2026-12-07 추가. 2026-12-07 targeted check(같은 조건): JSON과 HTML 리포트, 실패만 보기 필터, `service` 필터, workload 하나의 상세, baseline 비교가 결과를 반환했고, 경로, URL, Rally가 아닌 파일은 오류를 반환함. 2026-12-07 Claude Desktop 점검(`.mcpb` 5.1.5, 사용자가 수행): Rally 리포트 디렉터리를 비우면 Rally 도구가 목록에 없었고, 디렉터리를 고르면 목록에 나타나 리포트를 반환했으며, 크기 제한 1000바이트에서는 `REPORT_TOO_LARGE`를 반환함. Docker Compose 마운트는 **⚠️ Live unverified** |
 
-### 13. ☸️ **컨테이너 인프라 (Magnum)**
+### 13. ☸️ **컨테이너 인프라 (Magnum, Cluster API)**
 
 읽기 전용입니다. openstacksdk의 Magnum 리소스에는 health, 프로젝트, nodegroup
 정보가 없으므로 이 도구들은 최신 microversion으로 Magnum API를 직접 호출합니다.
@@ -777,6 +777,9 @@ payload를 받거나 반환하지 않습니다. 사용자 인증서와 키는 MC
 | `openstack coe cluster template list`, `openstack coe cluster template show` | `get_magnum_cluster_templates` (`template`) | ✅ | 목록은 요약이고 `template`을 주면 모든 설정과 레이블을 조회. 2026-12-07 UTC targeted check(같은 조건): 목록과 페이징이 결과를 반환. 템플릿 하나 조회는 반복하지 않았으며 이 리비전에서 **⚠️ Live unverified** |
 | `openstack coe nodegroup list`, `openstack coe nodegroup show` | `get_magnum_nodegroups` (`cluster`, `nodegroup`) | ✅ | 목록은 role, 노드 수, 상태, flavor를 제공하고 `nodegroup`을 주면 `status_reason`, 레이블, 노드 주소와 함께 하나를 조회. 2026-12-07 UTC targeted check(같은 조건): 클러스터의 nodegroup 목록이 결과를 반환. nodegroup 하나 조회는 이 리비전에서 **⚠️ Live unverified** |
 | 두 `openstack coe cluster template show` 출력 비교(CLI 대응 없음) | `get_magnum_template_diff` | ⚠️ Live unverified | 값이 다른 스칼라 필드와, 한쪽에만 있거나 값이 다른 레이블을 나열. 단위 테스트로만 검증 |
+| 관리 클러스터의 `kubectl get clusters.cluster.x-k8s.io`, `kubectl get cluster,openstackcluster,kubeadmcontrolplane,machine` | `get_capi_clusters` (`cluster`) | ⚠️ Live unverified | 서버에 `CAPI_KUBECONFIG`를 설정했을 때만 존재하며 get/list 호출만 함. 목록은 phase, readiness condition, 실패 이유를 제공하고 `cluster`(CAPI 이름 또는 Magnum UUID/이름)를 주면 Cluster, OpenStackCluster, KubeadmControlPlane, Machine을 `failing_conditions`와 함께 조회. 단위 테스트로 검증. 이전 버전은 stub CRD를 둔 로컬 테스트 클러스터에서만 실행했고 실제 관리 클러스터에서는 실행하지 않음 |
+| CAPI 컨트롤러 네임스페이스의 `kubectl get deployments,pods` | `get_capi_controller_health` | ⚠️ Live unverified | 서버에 `CAPI_KUBECONFIG`를 설정했을 때만 존재. Deployment readiness와 Pod phase, 재시작 횟수, waiting/terminated 이유. 검증 수준은 `get_capi_clusters`와 같음 |
+| Magnum 클러스터의 `stack_id`(CAPI 클러스터 이름) 읽기(CLI 대응 없음) | `get_magnum_capi_mapping` | ⚠️ Live unverified | Magnum UUID나 이름 또는 CAPI 이름을 받음. 관리 클러스터 존재 확인은 `CAPI_KUBECONFIG`가 설정된 경우에만 실행. `stack_id` 매핑 자체는 실제 Magnum CAPI 클러스터에서 확인했고, 이 리비전은 단위 테스트로 검증 |
 
 ---
 
