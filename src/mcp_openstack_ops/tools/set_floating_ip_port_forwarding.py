@@ -86,7 +86,7 @@ async def set_floating_ip_port_forwarding(
             "result": result_data
         }
         
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to manage floating IP port forwarding - {e!s}"

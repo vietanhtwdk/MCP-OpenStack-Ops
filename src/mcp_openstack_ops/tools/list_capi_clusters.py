@@ -29,7 +29,7 @@ async def list_capi_clusters(namespace: str | None = None) -> str:
     try:
         logger.info(f"Listing CAPI clusters (namespace={namespace})")
         result = _list_capi_clusters(namespace=namespace)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list CAPI clusters - {e!s}"
         logger.error(error_msg)

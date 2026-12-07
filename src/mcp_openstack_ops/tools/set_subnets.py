@@ -62,16 +62,16 @@ async def set_subnets(
             gateway_ip=gateway_ip if gateway_ip else None,
             dns_nameservers=parsed_dns_nameservers
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except json_lib.JSONDecodeError as e:
         return json.dumps({
             'success': False,
             'message': f'Invalid JSON in dns_nameservers parameter: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage subnet: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

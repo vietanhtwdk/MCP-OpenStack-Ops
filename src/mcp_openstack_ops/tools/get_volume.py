@@ -33,7 +33,7 @@ async def get_volume(volume_id: str) -> str:
     try:
         logger.info(f"Fetching volume: {volume_id}")
         result = _get_volume(volume_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
     except Exception as e:
         error_msg = f"Error: Failed to fetch volume - {e!s}"

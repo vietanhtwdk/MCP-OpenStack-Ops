@@ -41,7 +41,7 @@ async def get_network_details(network_name: str = "all") -> str:
             "network_details": details
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch network information - {e!s}"

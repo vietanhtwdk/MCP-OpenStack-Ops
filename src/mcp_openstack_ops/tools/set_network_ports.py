@@ -53,16 +53,16 @@ async def set_network_ports(
             admin_state_up=admin_state_up,
             security_groups=parsed_security_groups
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except json_lib.JSONDecodeError as e:
         return json.dumps({
             'success': False,
             'message': f'Invalid JSON in security_groups parameter: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage network port: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

@@ -27,7 +27,7 @@ async def list_magnum_clusters(all_projects: bool = True) -> str:
     try:
         logger.info(f"Listing Magnum clusters (all_projects={all_projects})")
         result = _list_magnum_clusters(all_projects=all_projects)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list Magnum clusters - {e!s}"
         logger.error(error_msg)

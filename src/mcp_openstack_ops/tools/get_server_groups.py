@@ -32,7 +32,7 @@ async def get_server_groups() -> str:
             }
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to get server groups - {e!s}"

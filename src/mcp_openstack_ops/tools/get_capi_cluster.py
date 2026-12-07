@@ -32,7 +32,7 @@ async def get_capi_cluster(cluster: str, namespace: str | None = None) -> str:
     try:
         logger.info(f"Fetching CAPI cluster: {cluster}")
         result = _get_capi_cluster(cluster, namespace=namespace)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch CAPI cluster - {e!s}"
         logger.error(error_msg)

@@ -53,4 +53,4 @@ async def set_server_dump(instance_name: str) -> str:
             "timestamp": datetime.now().isoformat(),
             "error": error_msg,
             "success": False
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

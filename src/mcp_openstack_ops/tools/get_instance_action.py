@@ -36,7 +36,7 @@ async def get_instance_action(instance_id: str, request_id: str) -> str:
     try:
         logger.info(f"Fetching instance action: instance={instance_id}, request_id={request_id}")
         result = _get_instance_action(instance_id, request_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
     except Exception as e:
         error_msg = f"Error: Failed to fetch instance action - {e!s}"

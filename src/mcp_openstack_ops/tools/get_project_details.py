@@ -38,7 +38,7 @@ async def get_project_details(project_name: str = "") -> str:
             "project_data": project_info
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to get project details - {e!s}"

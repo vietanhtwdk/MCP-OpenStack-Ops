@@ -50,16 +50,16 @@ async def set_volume_qos(
             specs=parsed_specs,
             force=force
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except json_lib.JSONDecodeError as e:
         return json.dumps({
             'success': False,
             'message': f'Invalid JSON in specs parameter: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage volume QoS: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

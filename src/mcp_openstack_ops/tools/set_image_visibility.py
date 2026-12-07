@@ -40,10 +40,10 @@ async def set_image_visibility(
             image_name=image_name,
             visibility=visibility if visibility else None
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage image visibility: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

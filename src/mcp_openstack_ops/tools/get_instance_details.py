@@ -119,7 +119,7 @@ async def get_instance_details(
             "performance": performance_info
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch instance details - {e!s}"

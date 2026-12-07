@@ -37,10 +37,10 @@ async def set_network_agents(
             action=action,
             agent_id=agent_id if agent_id else None
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage network agent: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

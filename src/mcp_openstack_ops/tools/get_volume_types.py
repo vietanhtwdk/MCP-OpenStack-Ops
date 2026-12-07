@@ -36,7 +36,7 @@ async def get_volume_types() -> str:
             "volume_types": volume_types
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch volume types - {e!s}"

@@ -24,7 +24,7 @@ async def get_storage_pools() -> str:
     try:
         logger.info("Fetching storage pools")
         result = _get_storage_pools()
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch storage pools - {e!s}"
         logger.error(error_msg)

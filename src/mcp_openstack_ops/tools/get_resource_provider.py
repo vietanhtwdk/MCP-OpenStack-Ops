@@ -25,7 +25,7 @@ async def get_resource_provider(hostname: str) -> str:
     try:
         logger.info(f"Fetching resource provider: {hostname}")
         result = _get_resource_provider(hostname)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch resource provider - {e!s}"
         logger.error(error_msg)

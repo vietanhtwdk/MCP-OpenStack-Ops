@@ -33,7 +33,7 @@ async def get_instances_by_status(status: str) -> str:
             "instances": instances
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to get instances with status '{status}' - {e!s}"

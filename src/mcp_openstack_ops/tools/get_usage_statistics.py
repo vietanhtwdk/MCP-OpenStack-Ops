@@ -44,7 +44,7 @@ async def get_usage_statistics(start_date: str = "", end_date: str = "") -> str:
             "usage_data": usage_stats
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch usage statistics - {e!s}"

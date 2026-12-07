@@ -24,7 +24,7 @@ async def get_server_group(server_group_id: str) -> str:
     try:
         logger.info(f"Fetching server group: {server_group_id}")
         result = _get_server_group(server_group_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch server group - {e!s}"
         logger.error(error_msg)

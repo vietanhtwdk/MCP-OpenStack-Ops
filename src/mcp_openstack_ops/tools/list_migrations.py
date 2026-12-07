@@ -25,7 +25,7 @@ async def list_migrations(instance: str | None = None, host: str | None = None) 
     try:
         logger.info(f"Listing migrations (instance={instance}, host={host})")
         result = _list_migrations(instance=instance, host=host)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list migrations - {e!s}"
         logger.error(error_msg)

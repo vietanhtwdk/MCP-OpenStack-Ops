@@ -24,7 +24,7 @@ async def list_network_agents() -> str:
     try:
         logger.info("Listing network agents")
         result = _list_network_agents()
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list network agents - {e!s}"
         logger.error(error_msg)

@@ -39,7 +39,7 @@ async def get_floating_ip_pools() -> str:
             "total_pools": len(result_data)
         }
         
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to get floating IP pools - {e!s}"

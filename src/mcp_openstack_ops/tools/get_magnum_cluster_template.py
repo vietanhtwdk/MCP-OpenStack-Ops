@@ -23,7 +23,7 @@ async def get_magnum_cluster_template(template: str) -> str:
     try:
         logger.info(f"Fetching Magnum cluster template: {template}")
         result = _get_magnum_cluster_template(template)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch Magnum cluster template - {e!s}"
         logger.error(error_msg)

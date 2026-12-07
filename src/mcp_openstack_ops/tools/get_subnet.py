@@ -28,7 +28,7 @@ async def get_subnet(subnet_id: str) -> str:
     try:
         logger.info(f"Fetching subnet: {subnet_id}")
         result = _get_subnet(subnet_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch subnet - {e!s}"
         logger.error(error_msg)

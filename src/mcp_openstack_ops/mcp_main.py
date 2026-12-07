@@ -117,7 +117,7 @@ def handle_operation_result(result: dict[str, Any], operation_name: str, details
     
     if isinstance(result, dict):
         try:
-            return json.dumps(result, indent=2, ensure_ascii=False)
+            return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         except Exception as e:
             return f"Operation completed but response formatting failed: {e!s}"
 

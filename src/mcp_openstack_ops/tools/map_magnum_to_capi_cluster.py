@@ -27,7 +27,7 @@ async def map_magnum_to_capi_cluster(identifier: str) -> str:
     try:
         logger.info(f"Mapping Magnum/CAPI cluster: {identifier}")
         result = _map_magnum_to_capi_cluster(identifier)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to map Magnum cluster to CAPI cluster - {e!s}"
         logger.error(error_msg)

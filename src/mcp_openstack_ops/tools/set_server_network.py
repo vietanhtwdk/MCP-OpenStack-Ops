@@ -74,4 +74,4 @@ async def set_server_network(
             "timestamp": datetime.now().isoformat(),
             "error": error_msg,
             "success": False
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

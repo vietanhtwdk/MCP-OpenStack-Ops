@@ -31,7 +31,7 @@ async def get_capi_controller_health(namespaces: str = "") -> str:
         logger.info(f"Checking CAPI controller health (namespaces={namespaces})")
         ns_list = [n.strip() for n in namespaces.split(',') if n.strip()] or None
         result = _get_capi_controller_health(namespaces=ns_list)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to check CAPI controller health - {e!s}"
         logger.error(error_msg)

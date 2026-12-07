@@ -44,16 +44,16 @@ async def set_image_metadata(
             image_name=image_name,
             properties=parsed_properties
         )
-        return json.dumps(result, indent=2)
+        return json.dumps(result, separators=(",", ":"), default=str)
     except json_lib.JSONDecodeError as e:
         return json.dumps({
             'success': False,
             'message': f'Invalid JSON in properties parameter: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)
     except Exception as e:
         return json.dumps({
             'success': False,
             'message': f'Failed to manage image metadata: {e!s}',
             'error': str(e)
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

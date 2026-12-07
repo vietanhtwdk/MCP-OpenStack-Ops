@@ -35,7 +35,7 @@ async def list_network_rbac(network_id: str | None = None) -> str:
     try:
         logger.info(f"Listing network RBAC policies (network_id={network_id})")
         result = _list_network_rbac(network_id=network_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
     except Exception as e:
         error_msg = f"Error: Failed to list network RBAC policies - {e!s}"

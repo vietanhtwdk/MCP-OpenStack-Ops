@@ -24,7 +24,7 @@ async def get_hypervisor(hostname_or_id: str) -> str:
     try:
         logger.info(f"Fetching hypervisor: {hostname_or_id}")
         result = _get_hypervisor(hostname_or_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch hypervisor - {e!s}"
         logger.error(error_msg)

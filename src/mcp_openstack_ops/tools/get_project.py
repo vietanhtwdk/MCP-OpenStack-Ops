@@ -34,7 +34,7 @@ async def get_project(project_id_or_name: str) -> str:
     try:
         logger.info(f"Fetching project: {project_id_or_name}")
         result = _get_project(project_id_or_name)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
     except Exception as e:
         error_msg = f"Error: Failed to fetch project - {e!s}"

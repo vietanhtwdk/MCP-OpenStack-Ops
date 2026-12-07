@@ -20,7 +20,7 @@ async def list_magnum_cluster_templates() -> str:
     try:
         logger.info("Listing Magnum cluster templates")
         result = _list_magnum_cluster_templates()
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list Magnum cluster templates - {e!s}"
         logger.error(error_msg)

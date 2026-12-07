@@ -37,7 +37,7 @@ async def get_image_detail_list() -> str:
             "operation": "list_images_detailed"
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch detailed image list - {e!s}"

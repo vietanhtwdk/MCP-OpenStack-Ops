@@ -80,7 +80,7 @@ async def set_heat_stack(stack_names: str, action: str, template: str = "", para
                     "timestamp": datetime.now().isoformat(),
                     "error": "Invalid JSON format for parameters",
                     "message": "Parameters must be valid JSON format"
-                }, indent=2, ensure_ascii=False)
+                }, separators=(",", ":"), ensure_ascii=False, default=str)
         
         # Handle single stack (backward compatibility)
         if len(name_list) == 1:

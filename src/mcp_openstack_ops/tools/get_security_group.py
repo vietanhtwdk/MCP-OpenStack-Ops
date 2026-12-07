@@ -26,7 +26,7 @@ async def get_security_group(security_group_id: str) -> str:
     try:
         logger.info(f"Fetching security group: {security_group_id}")
         result = _get_security_group(security_group_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch security group - {e!s}"
         logger.error(error_msg)

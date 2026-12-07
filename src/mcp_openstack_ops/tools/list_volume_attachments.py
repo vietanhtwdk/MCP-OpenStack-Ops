@@ -25,7 +25,7 @@ async def list_volume_attachments(volume: str | None = None, instance: str | Non
     try:
         logger.info(f"Listing volume attachments (volume={volume}, instance={instance})")
         result = _list_volume_attachments(volume=volume, instance=instance)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to list volume attachments - {e!s}"
         logger.error(error_msg)

@@ -54,7 +54,7 @@ async def list_ports(
             fixed_ip=fixed_ip,
             all_projects=all_projects,
         )
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
 
     except Exception as e:
         error_msg = f"Error: Failed to list ports - {e!s}"

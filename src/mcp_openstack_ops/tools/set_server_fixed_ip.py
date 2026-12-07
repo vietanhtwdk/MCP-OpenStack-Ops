@@ -69,4 +69,4 @@ async def set_server_fixed_ip(
             "timestamp": datetime.now().isoformat(),
             "error": error_msg,
             "success": False
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

@@ -26,7 +26,7 @@ async def get_pool_by_id(pool_id: str) -> str:
     try:
         logger.info(f"Fetching pool: {pool_id}")
         result = _get_pool_by_id(pool_id)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch pool - {e!s}"
         logger.error(error_msg)

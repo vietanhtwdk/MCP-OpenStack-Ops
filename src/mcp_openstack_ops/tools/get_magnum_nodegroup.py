@@ -24,7 +24,7 @@ async def get_magnum_nodegroup(cluster: str, nodegroup: str) -> str:
     try:
         logger.info(f"Fetching Magnum nodegroup {nodegroup} of cluster {cluster}")
         result = _get_magnum_nodegroup(cluster, nodegroup)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to fetch Magnum nodegroup - {e!s}"
         logger.error(error_msg)

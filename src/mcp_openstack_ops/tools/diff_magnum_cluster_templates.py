@@ -28,7 +28,7 @@ async def diff_magnum_cluster_templates(template_a: str, template_b: str) -> str
     try:
         logger.info(f"Diffing Magnum cluster templates: {template_a} vs {template_b}")
         result = _diff_magnum_cluster_templates(template_a, template_b)
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
     except Exception as e:
         error_msg = f"Error: Failed to diff Magnum cluster templates - {e!s}"
         logger.error(error_msg)

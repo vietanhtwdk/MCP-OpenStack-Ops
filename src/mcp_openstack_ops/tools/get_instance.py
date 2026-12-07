@@ -183,7 +183,7 @@ async def get_instance(
             result_data['query_description'] = query_description
             result_data['detailed'] = detailed
         
-        return json.dumps(result_data, indent=2, ensure_ascii=False)
+        return json.dumps(result_data, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to query instances - {e!s}"

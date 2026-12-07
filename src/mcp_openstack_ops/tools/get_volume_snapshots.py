@@ -36,7 +36,7 @@ async def get_volume_snapshots() -> str:
             "snapshots": snapshots
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch volume snapshots - {e!s}"

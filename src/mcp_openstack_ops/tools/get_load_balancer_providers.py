@@ -28,7 +28,7 @@ async def get_load_balancer_providers() -> str:
             "result": result
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to get providers - {e!s}"
@@ -37,4 +37,4 @@ async def get_load_balancer_providers() -> str:
             "timestamp": datetime.now().isoformat(),
             "error": error_msg,
             "success": False
-        }, indent=2)
+        }, separators=(",", ":"), default=str)

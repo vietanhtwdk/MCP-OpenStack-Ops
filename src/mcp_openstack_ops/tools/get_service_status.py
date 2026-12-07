@@ -45,7 +45,7 @@ async def get_service_status() -> str:
             }
         }
         
-        return json.dumps(result, indent=2, ensure_ascii=False)
+        return json.dumps(result, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch OpenStack service status - {e!s}"

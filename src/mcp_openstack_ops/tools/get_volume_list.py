@@ -37,7 +37,7 @@ async def get_volume_list() -> str:
             "operation": "list_volumes"
         }
         
-        return json.dumps(response, indent=2, ensure_ascii=False)
+        return json.dumps(response, separators=(",", ":"), ensure_ascii=False, default=str)
         
     except Exception as e:
         error_msg = f"Error: Failed to fetch volume list - {e!s}"
