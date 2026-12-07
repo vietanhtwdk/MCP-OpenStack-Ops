@@ -112,6 +112,12 @@ __all__ = [
     "set_image_metadata",
     "set_image_visibility",
 
+    # Re-exported from services.capi
+    "get_capi_cluster",
+    "get_capi_controller_health",
+    "list_capi_clusters",
+    "map_magnum_to_capi_cluster",
+
     # Re-exported from services.magnum
     "list_magnum_clusters",
     "get_magnum_cluster",
@@ -1145,6 +1151,14 @@ from .services.load_balancer import (
     set_load_balancer_pool,
     set_load_balancer_pool_member,
     set_load_balancer_quota,
+)
+
+# Import CAPI management-cluster functions from services
+from .services.capi import (
+    get_capi_cluster,
+    get_capi_controller_health,
+    list_capi_clusters,
+    map_magnum_to_capi_cluster,
 )
 
 # Import magnum functions from services
